@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createContext,SourceTextModule } from 'node:vm'
 
-export async function openSample(path) {
+export async function openSample(path,AudioContext) {
   const html=readFileSync(path,'utf8')
   const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
   const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
@@ -40,7 +40,7 @@ export async function openSample(path) {
     assert.equal(y,-25)
     draws++
   }
-  const env=createContext({Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+  const env=createContext({AudioContext,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
     Option:class {constructor(text,value){this.text=text;this.value=value}},
     document:{querySelector:()=>canvas,getElementById:get,createElement:element}})
   const cache=new Map()

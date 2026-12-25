@@ -15,13 +15,33 @@
       <path d="M34 2l-7 2-8 8 5 5 8-8zM12 19l-4 4 5 5 4-4zM7 18l11 11-2 2L5 20zm3 10-2-2-6 6 2 2z"/></g>
     </svg>
     <h1>{{title}}</h1><span class="mode">{{mode}}</span>
-    <div class="grow"></div><span id="version" class="label"></span><span id="fps"></span>
+    <div class="grow"></div>
+    <span id="version" class="label"></span><span id="fps"></span>
   </header>
+  <output id="noAudio" hidden>{{noAudio}}</output>
   <div class="presets">
     <button id="tune" aria-haspopup="dialog">{{tune}}</button>
     <select id="scenario" aria-label="{{preset}}"></select>
-    <div class="switch"><button id="reviewA">{{reviewA}}</button><button id="reviewB">{{reviewB}}</button></div>
-    <div class="grow"></div><span id="tip"></span>
+    <div class="switch reviewButtons"><button id="reviewA">{{reviewA}}</button><button id="reviewB">{{reviewB}}</button></div>
+    <span id="tip"></span>
+    <div class="switch audioControls">
+      <label><input id="mute" type="checkbox">{{mute}}</label>
+      <details class="sound"><summary>{{audio}}</summary>
+        <div>
+          <select id="mix" aria-label="{{mix}}">
+            <option value="normal">{{balancedMix}}</option>
+            <option value="quiet">{{quietMix}}</option>
+            <option value="manual">{{manualMix}}</option>
+          </select>
+          <label>{{masterVolume}}<input id="masterVolume" type="range" value="70"></label>
+          <label>{{battleVolume}}<input id="battleVolume" type="range" value="80"></label>
+          <label>{{uiVolume}}<input id="uiVolume" type="range" value="65"></label>
+          <label>{{alertVolume}}<input id="alertVolume" type="range" value="90"></label>
+          <label>{{musicVolume}}<input type="range" disabled value="0"></label>
+          <label><input id="stereo" type="checkbox" checked>{{stereo}}</label>
+        </div>
+      </details>
+    </div>
   </div>
   <div id="customRules" hidden></div>
   <div class="hud">
@@ -43,6 +63,7 @@
     <label><input id="assist" type="checkbox">{{assist}}</label>
     <label><input id="reduced" type="checkbox">{{reduced}}</label>
     <label><input id="softEffects" type="checkbox">{{softEffects}}</label>
+    <label><input id="numbers" type="checkbox" checked>{{numbers}}</label>
     <label><input id="collision" type="checkbox">{{collision}}</label>
     <label><input id="lines" type="checkbox">{{lines}}</label>
   </nav>

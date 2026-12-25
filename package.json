@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && node --experimental-strip-types tools/build.mjs",
     "preview": "node tools/preview.mjs",
     "test": "npm run build && node --experimental-vm-modules --experimental-strip-types --test tests/*.test.mjs",
-    "test:ui": "node --experimental-strip-types tools/build.mjs && node --experimental-vm-modules --experimental-strip-types --test tests/build.test.mjs tests/rendering.test.mjs tests/balance.test.mjs tests/offline.test.mjs tests/workshop.test.mjs tests/mana.test.mjs",
+    "test:ui": "node --experimental-strip-types tools/build.mjs && node --experimental-vm-modules --experimental-strip-types --test tests/build.test.mjs tests/audio.test.mjs tests/rendering.test.mjs tests/balance.test.mjs tests/offline.test.mjs tests/workshop.test.mjs tests/mana.test.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types tools/check.mjs",
     "batch": "node --experimental-strip-types tools/batch.mjs",
     "scale": "node --experimental-strip-types tools/scale.mjs"

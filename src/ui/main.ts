@@ -1,3 +1,4 @@
+import { unlock, silence, hear, playSound } from './sound.ts'
 import { t } from '../i18n/text.ts'
 import { teamLimit, version } from '../content/config.ts'
 import { settings } from './settings.ts'
@@ -14,7 +15,7 @@ const canvas=document.querySelector('canvas')!
 const ctx=canvas.getContext('2d')!
 const play=el<HTMLButtonElement>('play'), next=el<HTMLButtonElement>('step')
 const speed=el<HTMLSelectElement>('speed')
-const soft=el<HTMLInputElement>('softEffects')
+const soft=el<HTMLInputElement>('softEffects'), numbers=el<HTMLInputElement>('numbers')
 const assist=el<HTMLInputElement>('assist'), reduced=el<HTMLInputElement>('reduced')
 reduced.checked=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
 const bars=el<HTMLInputElement>('bars'), lines=el<HTMLInputElement>('lines'), collision=el<HTMLInputElement>('collision')
@@ -27,11 +28,12 @@ let b=begin(scene), clock=new Playback()
 let recent:BattleEvent[]=[]
 let running=false, last=0, frames=0, measured=0
 function collect() {
+  hear(b)
   recent=recent.filter(e=>b.step-e.step<24).concat(b.events)
   if(b.result) running=false
 }
 function render() {
-  draw(ctx,b,recent,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked)
+  draw(ctx,b,recent,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked)
   el('court').classList.toggle('storm', b.step>OVERTIME || (b.step===OVERTIME && !b.result))
   el('court').classList.toggle('still', reduced.checked || !running)
   document.querySelector('main')!.classList.toggle('assist',assist.checked)
@@ -54,6 +56,7 @@ function render() {
   canvas.style.cursor=locked?'default':'grab'
 }
 function reset() {
+  silence()
   running=false
   b=begin(scene)
   recent=[]
@@ -63,15 +66,18 @@ function reset() {
 play.onclick=()=>{
   if(b.result) reset()
   running=!running
+  if(running) { unlock(); playSound(b.step?'tap':'start') }
+  else { silence(); playSound('tap') }
   last=performance.now()
   render()
 }
 el('reset').onclick=reset
-next.onclick=()=>{step(b);collect();render()}
-for(const toggle of [bars,lines,collision,reduced,assist,soft]) toggle.onchange=render
+next.onclick=()=>{unlock();step(b);collect();playSound();render()}
+for(const toggle of [bars,lines,collision,reduced,assist,soft,numbers]) toggle.onchange=()=>{playSound('tap');render()}
 function loop(now:number) {
   if(running) {
     clock.advance(b,Math.max(0,now-last),Number(speed.value),collect)
+    playSound()
     render()
   }
   frames++
@@ -84,7 +90,7 @@ function loop(now:number) {
   requestAnimationFrame(loop)
 }
 const openSettings=settings(()=>{
-  if(running) { running=false; render() }
+  if(running) { running=false; silence(); render() }
 },width=>refit(width))
 const refit=editor(canvas,s=>{scene=s;reset()},role=>openSettings(role))
 requestAnimationFrame(loop)

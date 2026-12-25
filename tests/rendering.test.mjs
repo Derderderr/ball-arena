@@ -107,3 +107,22 @@ test('Drawn melee segments follow blade coordinates and meteor rings keep the lo
   assert.ok(rings>=60)
   for(const role of ['assassin','shield_guard','great_axe_warrior','swordsman']) assert.ok(roles.has(role),role)
 })
+
+test('Floating damage and healing are independent of attack effects, stacks and warnings',()=>{
+  const b=begin(review(6))
+  while(!b.meteors.length && !b.result) step(b)
+  const m=b.meteors[0]
+  assert.ok(m)
+  b.units[0].evergreen=[{},{}]
+  const events=['hit','heal','regen'].map((kind,i)=>({kind,source:1,target:2,
+    x:12,y:5,value:[12,7,5][i],step:b.step}))
+  for(const soft of [true,false]) for(const numbers of [false,true]) {
+    const g=recorder(),texts=[]
+    g.fillText=text=>texts.push(text)
+    draw(g,b,events,false,false,false,false,false,soft,numbers)
+    assert.equal(texts.includes('−12'),numbers)
+    assert.equal(texts.includes('+12'),numbers)
+    assert.ok(texts.includes('✚2'))
+    assert.ok(g.log.some(([op,x,y,r])=>op==='arc' && x===m.x && y===m.y && r===m.radius))
+  }
+})

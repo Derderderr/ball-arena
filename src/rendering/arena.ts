@@ -168,7 +168,7 @@ function projectiles(g:Context,b:Battle,soft:boolean) {
   for(const m of b.meteors) {
     const c=config[b.units[m.source-1].role].mana!.skill
     if(c.kind!=='meteor') continue
-    dot(g,m.x,m.y,m.radius,'#ff702136','#9c3112')
+    dot(g,m.x,m.y,m.radius,soft?'#ff702118':'#ff702136','#9c3112')
     dot(g,m.x,m.y,m.radius*(m.due-b.step)/c.delay,'#ff8d1838','#fff4ae')
     dot(g,m.x,m.y,.09,'#ffb529')
   }
@@ -218,7 +218,7 @@ function farewell(g:Context,b:Battle,e:BattleEvent,t:number,assist:boolean) {
 }
 
 export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collision:boolean,lines:boolean,
-                     reduced=false,assist=false,soft=false) {
+                     reduced=false,assist=false,soft=false,numbers=true) {
   const scale=g.canvas.width/view.width
   g.setTransform(1,0,0,1,0,0)
   g.clearRect(0,0,g.canvas.width,g.canvas.height)
@@ -268,11 +268,11 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
       dot(g,e.x,e.y,.78,'transparent',gold)
       if(!soft && !reduced) sparks(g,e,age/16,1.15,'#4deaff')
     }
-    if(soft) continue
     if(e.kind!=='hit' && e.kind!=='heal' && e.kind!=='regen') continue
     const source=b.units[e.source-1]
     const heavy=e.kind==='hit' && (source.crit || source.role==='great_axe_warrior' || e.value>=14)
     if(!soft && !reduced && e.kind==='hit' && age<10) sparks(g,e,age/10,heavy?1.2:.8,heavy?gold:cream)
+    if(!numbers) continue
     const key=(e.kind==='hit'?'hit':'heal')+e.target
     const prev=labels.get(key)
     labels.set(key,{event:e,total:(prev?.total??0)+e.value,heavy:heavy||!!prev?.heavy})
@@ -287,7 +287,6 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
     g.strokeStyle='#073939'; g.strokeText(text,x,y)
     g.fillStyle='#a4ff8f'; g.fillText(text,x,y)
   }
-  if(soft) return
   for(const {event:e,total,heavy} of labels.values()) {
     const heal=e.kind!=='hit'
     const x=Math.min(field.width-.48,Math.max(.48,e.x+(heal?.32:-.16)))
