@@ -1,0 +1,59 @@
+// Executes exactly the embedded ESM graph with a small DOM substitute.
+// No browser, layout engine or real canvas is involved in this test.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createContext,SourceTextModule } from 'node:vm'
+
+export async function openSample(path) {
+  const html=readFileSync(path,'utf8')
+  const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
+  const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
+  const downloads=[]
+  const controls=new Map()
+  const element=()=>({
+    style:{},children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
+    click(){this.onclick?.()},showModal(){this.open=true},close(){this.open=false},reportValidity(){},
+    getContext:()=>g,
+    set id(value){controls.set(value,this)},
+    querySelector(){return element()},append(...kids){this.children.push(...kids)},
+    add(x){this.children.push(x)},replaceChildren(...kids){this.children=kids},setAttribute(){}
+  })
+  for(const [,id] of html.matchAll(/ id="(\w+)"/g)) controls.set(id,element())
+  for(const [,id,w,h] of html.matchAll(/<canvas id="(\w+)" width="(\d+)" height="(\d+)"/g)) {
+    Object.assign(controls.get(id),{width:Number(w),height:Number(h)})
+  }
+  const get=id=>{assert.ok(controls.has(id),id);return controls.get(id)}
+  const canvas={...element(),width:1920,height:870,getContext:()=>g,
+    getBoundingClientRect:()=>({left:-60,top:-90,width:1920,height:870}),setPointerCapture(){}}
+  const g={canvas}
+  for(const key of ['clearRect','setTransform','beginPath','arc','stroke','fill','fillRect','strokeRect','moveTo','lineTo',
+    'closePath','restore','save','translate','scale','setLineDash','strokeText','fillText']) {
+    g[key]=(...args)=>{for(const n of args) if(typeof n==='number') assert.ok(Number.isFinite(n),key)}
+  }
+  let tick,now=0,draws=0
+  class OffscreenCanvas {
+    getContext(){return {fillRect(){}}}
+  }
+  g.drawImage=(asset,x,y)=>{
+    assert.ok(asset instanceof OffscreenCanvas)
+    assert.equal(x,-21)
+    assert.equal(y,-25)
+    draws++
+  }
+  const env=createContext({Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+    Option:class {constructor(text,value){this.text=text;this.value=value}},
+    document:{querySelector:()=>canvas,getElementById:get,createElement:element}})
+  const cache=new Map()
+  const main=new SourceTextModule(entry,{context:env})
+  await main.link(name=>{
+    assert.ok(imports[name]?.startsWith('data:text/javascript;base64,'),name)
+    if(!cache.has(name)) {
+      const code=Buffer.from(imports[name].split(',')[1],'base64').toString()
+      cache.set(name,new SourceTextModule(code,{context:env,identifier:name}))
+    }
+    return cache.get(name)
+  })
+  await main.evaluate()
+  assert.ok(draws>=4)
+  return {get,canvas,downloads,tick:time=>tick(time)}
+}

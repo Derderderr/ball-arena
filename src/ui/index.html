@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{{title}} · {{mode}}</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <g fill="#ffc267"><path d="M2 2l7 2 19 19-5 5L4 9zm16 27 11-11 2 2-11 11zm8-1 2-2 6 6-2 2z"/>
+      <path d="M34 2l-7 2-8 8 5 5 8-8zM12 19l-4 4 5 5 4-4zM7 18l11 11-2 2L5 20zm3 10-2-2-6 6 2 2z"/></g>
+    </svg>
+    <h1>{{title}}</h1><span class="mode">{{mode}}</span>
+    <div class="grow"></div><span id="version" class="label"></span><span id="fps"></span>
+  </header>
+  <div class="presets">
+    <button id="tune" aria-haspopup="dialog">{{tune}}</button>
+    <select id="scenario" aria-label="{{preset}}"></select>
+    <div class="switch"><button id="reviewA">{{reviewA}}</button><button id="reviewB">{{reviewB}}</button></div>
+    <div class="grow"></div><span id="tip"></span>
+  </div>
+  <div id="customRules" hidden></div>
+  <div class="hud">
+    <section id="left"><div class="row"><strong>{{left}}</strong><small></small><b></b></div><div class="track"><i></i></div></section>
+    <div class="clock"><strong id="time"></strong><output id="status" aria-label="{{status}}"></output></div>
+    <section id="right"><div class="row"><strong>{{right}}</strong><small></small><b></b></div><div class="track"><i></i></div></section>
+  </div>
+  <div id="court" class="field">
+    <canvas aria-label="{{field}}" width="1920" height="870"></canvas>
+    <div id="result" hidden></div>
+  </div>
+  <nav>
+    <button type="button" id="play"></button>
+    <button type="button" id="reset">{{reset}}</button>
+    <button type="button" id="step">{{step}}</button>
+    <select id="speed" aria-label="{{speed}}"></select>
+    <div class="grow"></div>
+    <label><input id="bars" type="checkbox" checked>{{bars}}</label>
+    <label><input id="assist" type="checkbox">{{assist}}</label>
+    <label><input id="reduced" type="checkbox">{{reduced}}</label>
+    <label><input id="softEffects" type="checkbox">{{softEffects}}</label>
+    <label><input id="collision" type="checkbox">{{collision}}</label>
+    <label><input id="lines" type="checkbox">{{lines}}</label>
+  </nav>
+  <fieldset id="setup">
+    <div class="row">
+      <h2>{{edit}}</h2><small id="editNote"></small><div class="grow"></div>
+      <label title="{{seedHelp}}">{{seed}} <input type="number" step="1" min="0" max="4294967295" id="seed" required></label>
+      <button id="newSeed" title="{{seedHelp}}">{{change}}</button>
+    </div>
+    <div class="files">
+      <input id="lineupName" type="text" maxlength="48" placeholder="{{lineupName}}" aria-label="{{lineupName}}">
+      <button id="saveLineup">{{saveLineup}}</button>
+      <button id="exportLineup">{{exportLineup}}</button>
+      <button id="importLineup">{{importLineup}}</button>
+      <input id="lineupFile" type="file" accept=".json,application/json" hidden>
+      <div class="grow"></div><button id="clear">{{clear}}</button>
+    </div>
+    <output id="lineupStatus" role="status"></output>
+    <div class="teams">
+      <section><h3>{{left}} <span id="leftSize"></span></h3><div class="roster" id="leftTeam"></div></section>
+      <section><h3>{{right}} <span id="rightSize"></span></h3><div class="roster" id="rightTeam"></div></section>
+    </div>
+  </fieldset>
+</main>
+<dialog id="balance" aria-labelledby="balanceTitle">
+  <div class="labHeader">
+    <h2 id="balanceTitle">{{tune}}</h2>
+    <div class="grow"></div>
+    <button id="cancelTune" aria-label="{{cancel}}">×</button>
+  </div>
+  <div class="labBody">
+    <aside id="unitTabs" aria-label="{{pickUnit}}"></aside>
+    <section class="sheet">
+      <div class="identity">
+        <canvas id="portrait" width="168" height="168" aria-hidden="true"></canvas>
+        <div><div id="category"></div><h2 id="roleTitle"></h2><p id="summary"></p></div>
+      </div>
+      <div id="facts"></div>
+      <p id="reachHelp" hidden>{{reachHelp}}</p>
+      <button id="closeIn" hidden>{{closeIn}}</button>
+      <form id="settings" autocomplete="off">
+        <h3 id="statHeading"></h3>
+        <div class="numbers" id="baseFields"></div>
+        <h3 id="abilityHeading">{{skillStats}}</h3>
+        <div class="numbers" id="skillFields"></div>
+      </form>
+    </section>
+  </div>
+  <footer>
+    <div class="files">
+      <select id="scope" aria-label="{{exportScope}}">
+        <option value="settings">{{bothSettings}}</option>
+        <option value="arena">{{arenaCard}}</option>
+        <option value="characters">{{characters}}</option>
+      </select>
+      <button id="exportConfig">{{exportConfig}}</button>
+      <button id="importConfig">{{importConfig}}</button>
+      <input id="configFile" type="file" accept=".json,application/json" hidden>
+      <output id="configStatus" role="status"></output>
+    </div>
+    <p id="warning" role="status"></p>
+    <div class="actions">
+      <button id="restoreAll">{{restoreAll}}</button>
+      <button id="restoreOne">{{restoreOne}}</button>
+      <div class="grow"></div>
+      <button id="applyTune">{{applyTune}}</button>
+    </div>
+  </footer>
+</dialog>
+<script type="importmap">/*MAP*/</script>
+<script type="module">import 'arena/ui/main.ts'</script>
+</body>
+</html>
