@@ -1,0 +1,183 @@
+<div id="ba-prediction" lang="zh-CN" aria-label="预测与揭晓的布局示意">
+  <div class="ba-stages" role="group" aria-label="切换界面示例">
+    <button type="button" data-scene="0">选择结果</button>
+    <button type="button" data-scene="1">调整投入</button>
+    <button type="button" data-scene="2">隐藏预测</button>
+    <button type="button" data-scene="3">揭晓</button>
+  </div>
+  <div class="ba-panes">
+    <div class="ba-main">
+      <div class="ba-clock">
+        <b>第 3 / 8 场</b>
+        <div><span id="ba-label"></span><div class="ba-timeline"><i></i><i></i></div></div>
+        <strong id="ba-count"></strong>
+      </div>
+      <div class="ba-play" role="img" aria-label="左方盾卫与两名弓箭手，右方巨斧战士、剑士和法师。站位示意">
+        <div class="ba-mid"></div>
+        <b style="left:16%;top:30%">弓</b><b style="left:16%;top:70%">弓</b><b style="left:32%;top:50%">盾</b>
+        <b style="left:68%;top:30%">斧</b><b style="left:68%;top:70%">剑</b><b style="left:84%;top:50%">法</b>
+      </div>
+      <div class="ba-dock" aria-live="polite"></div>
+    </div>
+    <aside class="ba-board" aria-label="玩家点数榜"></aside>
+  </div>
+</div>
+<style>
+#ba-prediction {
+  container:baPredict / inline-size;
+  --paper:light-dark(#ffffff,#20232c);--fg:light-dark(#1b2635,#f0f3f9);--soft:light-dark(#f2f4f7,#2a2f3a);
+  --dim:light-dark(#616977,#b6bece);--line:light-dark(#e3e6ec,#3a404f);
+  --teal:light-dark(#006e78,#78dde4);--gold:light-dark(#915210,#ffc887);
+  --heat:light-dark(#c01c32,#ff7885);--up:light-dark(#09704e,#81dfb2);
+  font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--fg);font-variant-numeric:tabular-nums;
+}
+#ba-prediction * {box-sizing:border-box;min-width:0}
+#ba-prediction button {border:0;font:inherit;color:inherit;border-radius:6px;padding:6px;background:var(--soft);cursor:pointer}
+#ba-prediction button:hover {box-shadow:inset 0 0 0 1px var(--dim)}
+#ba-prediction button[aria-pressed=true] {color:var(--paper);background:var(--fg)}
+#ba-prediction .ba-stages {display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+#ba-prediction .ba-stages button {padding:7px 12px}
+#ba-prediction .ba-panes {display:grid;grid-template-columns:minmax(0,1fr) clamp(207px,29%,265px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+#ba-prediction .ba-main {display:flex;flex-direction:column}
+#ba-prediction .ba-clock {display:grid;grid-template-columns:1fr minmax(110px,1.3fr) 1fr;align-items:center;text-align:center;padding:11px 14px;gap:7px;font-size:12px}
+#ba-prediction .ba-clock b {text-align:left;font-weight:500}
+#ba-prediction .ba-clock strong {text-align:right;font-size:17px}
+#ba-prediction .ba-timeline {display:flex;gap:3px;margin-top:5px}
+#ba-prediction .ba-timeline i {height:4px;flex:1;border-radius:4px;background:linear-gradient(90deg,var(--fg) var(--fill),var(--line) var(--fill))}
+#ba-prediction .ba-play {flex:1;min-height:clamp(157px,24cqw,230px);position:relative;overflow:hidden;background-color:var(--soft);background-image:radial-gradient(var(--line) 1px, transparent 1px);background-size:14px 14px;container-type:inline-size;border-block:1px solid var(--line)}
+#ba-prediction .ba-mid {position:absolute;left:50%;height:100%;width:1px;background:color-mix(in srgb,var(--dim) 24%,transparent)}
+#ba-prediction .ba-mid:after {content:"";position:absolute;width:18cqw;aspect-ratio:1;border:1px solid color-mix(in srgb,var(--dim) 24%,transparent);border-radius:50%;top:50%;transform:translate(-50%,-50%)}
+#ba-prediction .ba-play b {display:grid;place-items:center;position:absolute;translate:-50% -50%;width:clamp(30px,8cqw,53px);aspect-ratio:1;background:var(--paper);border:3px solid var(--teal);border-radius:50%;font-size:clamp(13px,3cqw,18px);box-shadow:0 3px 0 var(--line)}
+#ba-prediction .ba-play b:nth-of-type(n+4) {border-color:var(--gold);border-style:dashed}
+#ba-prediction .ba-dock {min-height:184px;padding:12px;display:flex;flex-direction:column;gap:12px;justify-content:center}
+#ba-prediction .ba-sides {display:grid;grid-template-columns:1.25fr 1fr 1.25fr;gap:7px}
+#ba-prediction .ba-zone {display:flex;gap:9px;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center}
+#ba-prediction .ba-choice {padding:8px;border:1px solid var(--line);font-weight:600}
+#ba-prediction .ba-zone:first-child .ba-choice:not([aria-pressed=true]) {color:var(--teal);background:color-mix(in srgb,var(--teal) 8%,var(--paper))}
+#ba-prediction .ba-zone:last-child .ba-choice:not([aria-pressed=true]) {color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--paper))}
+#ba-prediction .ba-pack {display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;min-height:32px}
+#ba-prediction .ba-face {--chip:light-dark(var(--lo),var(--hi));width:29px;height:29px;border-radius:50%;background:color-mix(in srgb,var(--chip) 15%,var(--paper));color:var(--chip);font-size:13px;font-weight:600;display:inline-grid;place-items:center;flex-shrink:0;position:relative}
+#ba-prediction .ba-face.mine {outline:1.5px solid var(--fg);outline-offset:2px}
+#ba-prediction .ba-choice-label {font-size:12px;color:var(--dim);font-weight:500}
+#ba-prediction .ba-pickrow,#ba-prediction .ba-price,#ba-prediction .ba-name {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#ba-prediction .ba-pickrow {justify-content:space-between;font-size:12px}
+#ba-prediction .ba-pickrow button {padding:4px 8px}
+#ba-prediction .ba-price {flex:1;justify-content:space-between}
+#ba-prediction .ba-price button {flex:1;font-size:12px;padding-inline:2px}
+#ba-prediction .ba-amount {display:flex;align-items:center;gap:10px}
+#ba-prediction .ba-amount input {accent-color:var(--fg);flex:1;width:100%;margin:0}
+#ba-prediction .ba-amount b {font-size:16px}
+#ba-prediction .ba-positive {color:var(--up)}
+#ba-prediction .ba-board {border-left:1px solid var(--line);padding:12px;display:grid;grid-template-rows:32px repeat(8,1fr)}
+#ba-prediction .ba-board header {display:flex;justify-content:space-between;border-bottom:1px solid var(--line);align-items:start}
+#ba-prediction .ba-board small {font-size:11px;color:var(--dim)}
+#ba-prediction .ba-seat {display:grid;grid-template-columns:11px 26px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:42px;padding:5px 4px;border-bottom:1px solid var(--line);font-size:12px}
+#ba-prediction .ba-seat:last-child {border-bottom:0}
+#ba-prediction .ba-seat .ba-face {width:25px;height:25px;font-size:12px}
+#ba-prediction .ba-seat .ba-terms {display:block;font-size:11px;white-space:nowrap;font-weight:500;color:color-mix(in srgb,var(--heat) var(--risk),var(--dim))}
+#ba-prediction .ba-seat.allin {border-radius:6px;background:linear-gradient(115deg,#f785862e,#faca5738,#58d4bb24,#779be531,#d86cdd32);position:relative;isolation:isolate}
+#ba-prediction .ba-seat.allin:before {content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 76% 17%,#c487ff 1px,transparent 2px),radial-gradient(circle at 34% 77%,#e4a944 1px,transparent 2px),radial-gradient(circle at 84% 83%,#48b7b7 1px,transparent 2px);animation:baRevealShimmer 2.4s ease-out 1}
+#ba-prediction .ba-seat.allin .ba-terms {color:var(--fg);font-weight:600}
+@keyframes baRevealShimmer {0%{transform:translateX(-14px);opacity:.3}60%{opacity:1}100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){#ba-prediction .ba-seat.allin:before{animation:none}}
+@container baPredict (max-width:640px){
+  #ba-prediction .ba-panes {grid-template-columns:100%}
+  #ba-prediction .ba-board {border:0;border-top:1px solid var(--line);grid-template-columns:1fr 1fr;grid-template-rows:auto;column-gap:12px}
+  #ba-prediction .ba-board header {grid-column:1/-1;padding-bottom:6px}
+  #ba-prediction .ba-seat {grid-template-columns:10px 23px 1fr auto;gap:4px}
+  #ba-prediction .ba-stages button {padding:6px;flex:1;font-size:12px}
+}
+@container baPredict (max-width:423px){
+  #ba-prediction .ba-board {grid-template-columns:1fr}
+  #ba-prediction .ba-clock {padding-inline:9px}
+  #ba-prediction .ba-dock {padding:10px}
+  #ba-prediction .ba-choice {padding-inline:2px}
+  #ba-prediction .ba-stages {gap:3px}
+}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('ba-prediction');
+  const find=q=>root.querySelector(q);
+  const seats=[
+    ['斧','Nori','1,780',0,2,'1,780',100,'#9b4726','#ffa374'],
+    ['弓','Mika','1,320',0,0,'330',25,'#166e67','#61deca'],
+    ['剑','我','1,000',0,0,'500',50,'#435cb5','#aabaff'],
+    ['盾','Echo','920',2,0,'690',75,'#6b538c','#ceb2f3'],
+    ['法','七月','810',2,2,'405',50,'#ab3159','#ffa2c5'],
+    ['召','Kite','780',1,1,'78',10,'#626724','#d4db7a'],
+    ['医','松果','600',-1,-1,'',0,'#855b15','#f2cc76'],
+    ['刺','Iris','440',0,2,'396',90,'#74517e','#dda5f3']
+  ];
+  const names=['左方胜','平局','右方胜'],sizes=[0,10,25,50,75,100];
+  const preview=[[0,105,281,625,1031,1500],[0,950,2563,5750,9563,14000]];
+  const s={page:0,side:-1,amount:0,edit:false,touched:false};
+  function face(i){
+    const p=seats[i];
+    return '<span role="img" aria-label="'+p[1]+'的角色头像" class="ba-face '+(i===2?'mine':'')+'" style="--lo:'+p[7]+';--hi:'+p[8]+'">'+p[0]+'</span>';
+  }
+  function openPage(n){
+    s.page=n;s.edit=n===1||n===2;
+    if(!s.touched){s.side=n>0?0:-1;s.amount=n>0?3:0}
+  }
+  function render(){
+    const reveal=s.page===3,hidden=s.page===2,stake=sizes[s.amount]*10,ready=stake>0&&s.side>=0;
+    const panel=hidden?'隐藏预测':reveal?'揭晓':'公开预测';
+    find('#ba-label').textContent=panel;
+    find('#ba-count').textContent=['00:18','00:13','00:06','00:03'][s.page];
+    root.querySelectorAll('.ba-timeline i').forEach((el,i)=>el.style.setProperty('--fill',[[80,100],[30,100],[0,60],[0,0]][s.page][i]+'%'));
+    root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.scene)===s.page)));
+    const picks=seats.map((p,i)=>i===2?(reveal&&!ready?-1:s.side):hidden?-1:p[reveal?4:3]);
+    find('.ba-board').innerHTML='<header><b>玩家点数榜</b><small>余额</small></header>'+seats.map((p,i)=>{
+      const each=i===2?stake.toLocaleString('en-US'):p[5],ratio=i===2?sizes[s.amount]:p[6],t=picks[i],all=t>=0&&ratio===100;
+      const terms=t<0?'跳过':['左','平','右'][t]+' · '+each+' · '+ratio+'%';
+      return '<div class="ba-seat '+(reveal&&all?'allin':'')+'"><small>'+(i+1)+'</small>'+face(i)+'<div>'+p[1]+(reveal?'<span class="ba-terms" style="--risk:'+ratio+'%">'+terms+'</span>':'')+'</div><b>'+p[2]+'</b></div>';
+    }).join('');
+    const groups=names.map((name,j)=>{
+      const faces=picks.map((v,i)=>v===j?face(i):'').join('');
+      const label=reveal||s.edit?'<div class="ba-choice-label">'+name+'</div>':'<button class="ba-choice" data-side="'+j+'" aria-pressed="'+(s.side===j)+'">'+name+'</button>';
+      return '<div class="ba-zone"><div class="ba-pack">'+faces+'</div>'+label+'</div>';
+    }).join('');
+    const cue=ready?'命中净收益 <b class="ba-positive">+'+preview[Number(s.side===1)][s.amount].toLocaleString('en-US')+'</b>':'当前将跳过';
+    const hint=s.side>=0?names[s.side]:'未选择结果';
+    const choice='<div class="ba-sides">'+groups+'</div>';
+    const step='<div class="ba-pickrow"><button data-action="back">‹ '+hint+' · 改选</button><span>'+cue+'</span><button data-action="skip">跳过</button></div>';
+    const editor='<div class="ba-amount"><b>'+stake.toLocaleString('en-US')+' 点</b><input type="range" min="0" max="5" value="'+s.amount+'" aria-label="投入比例" aria-valuetext="'+sizes[s.amount]+'%"></div><div class="ba-price">'+sizes.slice(1).map((v,i)=>'<button data-amount="'+(i+1)+'" aria-pressed="'+(s.amount===i+1)+'">'+v+'%</button>').join('')+'</div>';
+    const groupbar='<div class="ba-pickrow"><button data-action="skip">跳过</button><span>'+cue+'</span><button data-action="next">'+(stake?stake+' 点':'设置投入')+' ›</button></div>';
+    find('.ba-dock').innerHTML=reveal?choice:s.edit?choice+step+editor:choice+groupbar;
+  }
+  function sync(){
+    render();
+    window.openai?.setWidgetState?.({privateContent:{...s},modelContent:null})?.catch(()=>{});
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    const d=b.dataset;
+    if(d.side!==undefined||d.amount!==undefined||d.action==='skip')s.touched=true;
+    if(d.scene!==undefined)openPage(+d.scene);
+    else if(d.side!==undefined){
+      const cancel=s.side===+d.side;
+      s.side=cancel?-1:+d.side;
+      s.edit=!cancel;
+      if(!s.page&&s.edit)s.page=1;
+    }
+    else if(d.amount!==undefined)s.amount=+d.amount;
+    else if(d.action==='back'){s.edit=false;if(s.page===1)s.page=0}
+    else if(d.action==='next'){s.edit=true;if(!s.page)s.page=1}
+    else if(d.action==='skip'){s.amount=0;s.side=-1;s.edit=false;if(s.page===1)s.page=0}
+    sync();
+    if(d.amount!==undefined)find('[data-amount="'+d.amount+'"]')?.focus({preventScroll:true});
+  });
+  root.addEventListener('change',e=>{
+    if(e.target.type==='range'){s.touched=true;s.amount=+e.target.value;sync();find('input')?.focus({preventScroll:true})}
+  });
+  function load(value){
+    const v=value?.privateContent;
+    if(v&&[0,1,2,3].includes(v.page)&&[-1,0,1,2].includes(v.side)&&[0,1,2,3,4,5].includes(v.amount)&&typeof v.edit==='boolean')Object.assign(s,{page:v.page,side:v.side,amount:v.amount,edit:v.edit,touched:v.touched===true});
+    render();
+  }
+  window.addEventListener('openai:set_globals',e=>load(e.detail?.globals?.widgetState));
+  load(window.openai?.widgetState);
+})();
+</script>

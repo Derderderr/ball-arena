@@ -1,0 +1,46 @@
+<div id="ba-dash">
+<style>
+#ba-dash .field{position:relative;margin-top:calc(var(--font-size-base) * .5)}
+#ba-dash .plot{display:block;width:100%;height:auto;color:var(--foreground)}
+#ba-dash .lab{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:var(--foreground)}
+#ba-dash .left{color:var(--viz-series-1)}
+#ba-dash .right{color:var(--viz-series-2)}
+#ba-dash .hint{display:none}
+#ba-dash:has(#ba-only:checked) .short,#ba-dash:has(#ba-end:checked) .end,#ba-dash:has(#ba-path:checked) .full{display:block}
+</style>
+<div class="viz-controls" role="group" aria-label="赛前可见信息">
+<label class="form-check"><input class="form-check-input" type="radio" name="ba-dash-level" id="ba-only"><span class="form-check-label">仅朝向</span></label>
+<label class="form-check"><input class="form-check-input" type="radio" name="ba-dash-level" id="ba-end"><span class="form-check-label">朝向与终点</span></label>
+<label class="form-check"><input class="form-check-input" type="radio" name="ba-dash-level" id="ba-path" checked><span class="form-check-label">完整折线</span></label>
+</div>
+<div class="field">
+<svg class="plot" viewBox="0 0 600 260" role="img" aria-label="局部俯视图。左方刺客朝右上冲刺，触及上墙后向右下反弹，理论终点在右方盾卫与弓手之间。">
+<path d="M4 2H596" stroke="currentColor" stroke-width="2"/>
+<path d="M4 4H596V256H4Z" fill="var(--muted)" opacity=".38"/>
+<g class="left">
+<g class="hint full">
+<path d="M120 140L264 32L408 140" stroke="currentColor" stroke-width="3" stroke-dasharray="8 6" fill="none"/>
+<circle cx="264" cy="32" r="30" fill="currentColor" opacity=".10"/>
+<circle cx="264" cy="32" r="4" fill="currentColor"/>
+<path d="M251 2H277" stroke="currentColor" stroke-width="4"/>
+</g>
+<g class="hint full end">
+<circle cx="408" cy="140" r="30" stroke="currentColor" fill="none" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="408" cy="140" r="4" fill="currentColor"/>
+</g>
+<path d="M144 122L182 93.5M165 94L182 93.5L177 110" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<circle cx="120" cy="140" r="30" fill="currentColor" fill-opacity=".13" stroke="currentColor" stroke-width="3"/>
+</g>
+<g class="right" fill="currentColor" fill-opacity=".13" stroke="currentColor" stroke-width="3">
+<circle cx="315" cy="168" r="30"/>
+<circle cx="505" cy="140" r="30"/>
+<path d="M278 157V179M468 129V151" stroke-width="5"/>
+</g>
+</svg>
+<span class="lab text-small" style="top:11%;left:12%">上墙</span>
+<span class="lab" style="top:53.85%;left:20%">刺</span>
+<span class="lab" style="top:64.62%;left:52.5%">盾</span>
+<span class="lab" style="top:53.85%;left:84.17%">弓</span>
+<span class="lab text-small hint full end" style="top:78%;left:68%">理论终点</span>
+</div>
+</div>

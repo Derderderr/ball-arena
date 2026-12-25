@@ -1,0 +1,410 @@
+<div id="ba-five" lang="zh-CN" aria-label="小球队伍与观赛布局对照">
+  <div class="ba-tools">
+    <span class="ba-tag">桌面线框</span>
+    <div class="ba-switch" role="group" aria-label="画面示例">
+      <button type="button" data-phase="preview" aria-pressed="true">预测</button>
+      <button type="button" data-phase="fight" aria-pressed="false">观赛</button>
+    </div>
+    <select aria-label="双方开场规模">
+      <option value="3">3 v 3</option>
+      <option value="8">8 v 8</option>
+      <option value="50">50 v 50</option>
+    </select>
+    <div class="ba-buttons">
+      <button type="button" data-do="fly" aria-pressed="false">弹幕</button>
+      <button type="button" data-do="zoom" aria-pressed="false">放大战场</button>
+    </div>
+  </div>
+  <div class="viz-carousel" aria-label="桌面观赛布局" data-previous-label="上一个布局" data-next-label="下一个布局">
+    <section data-variant="中央战场" aria-label="中央战场，底部预测"><div class="ba-frame" data-plan="a" aria-label="中央战场"></div></section>
+    <section data-variant="战场靠左" aria-label="战场靠左，右侧集中信息" hidden><div class="ba-frame" data-plan="b" aria-label="战场靠左"></div></section>
+    <section data-variant="侧栏预测" aria-label="左侧预测，右侧独立聊天" hidden><div class="ba-frame" data-plan="c" aria-label="侧栏预测"></div></section>
+  </div>
+</div>
+<style>
+#ba-five {
+  --ink:light-dark(#212a37,#eff0f5); --sub:light-dark(#616d7f,#aab4c3);
+  --paper:light-dark(#fff,#1f2530); --base:light-dark(#edf0f3,#12161e);
+  --edge:light-dark(#dce1e7,#38404b); --quiet:light-dark(#f4f6f8,#29303b);
+  --L:light-dark(#2560bd,#83b8ff); --R:light-dark(#b74f20,#ffa477);
+  --court:light-dark(#f8f9fb,#191f29); --line:light-dark(#d1d9e3,#394555);
+  --pos:light-dark(#087054,#6cdbb2);
+  container: baTest / inline-size;
+}
+#ba-five :is(.ba-frame,.ba-tools) {color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+#ba-five :is(.ba-frame,.ba-tools) * {box-sizing:border-box;min-width:0}
+#ba-five :is(.ba-frame,.ba-tools) :is(button,input,select) {font:inherit;color:inherit;border:0;background:transparent;border-radius:5px;margin:0;min-height:0;padding:0;box-shadow:none;letter-spacing:normal}
+#ba-five :is(.ba-frame,.ba-tools) :is(button,select) {cursor:pointer}
+#ba-five :is(.ba-frame,.ba-tools) button:hover {background-color:var(--quiet)}
+#ba-five .ba-tools,.ba-frame .line,.ba-frame .row,.ba-frame .team-top,.ba-frame .head,.ba-frame .chatline,.ba-frame .frag {display:flex;align-items:center;gap:7px}
+#ba-five .ba-tools {padding:0 0 12px;gap:9px;flex-wrap:wrap}
+#ba-five .ba-tag {color:var(--sub);font-size:12px;letter-spacing:.06em;margin-right:4px}
+#ba-five .ba-switch,#ba-five .ba-buttons {display:flex;gap:4px;align-items:center}
+#ba-five .ba-buttons {margin-left:auto}
+#ba-five .ba-switch {background:var(--base);border-radius:8px;padding:3px}
+#ba-five .ba-tools button,#ba-five .ba-tools select {padding:6px 11px;min-height:32px;font-weight:500}
+#ba-five .ba-tools select,#ba-five .ba-buttons button {border:1px solid var(--edge);background:var(--paper)}
+#ba-five .ba-tools button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+#ba-five .ba-frame {border-radius:11px;background:var(--base);border:1px solid var(--edge);overflow:hidden;--lane:21%;--talk:22%}
+#ba-five .ba-frame b {font-weight:600}
+#ba-five .ba-frame small {color:var(--sub);font-size:11px}
+#ba-five .ba-frame .grid {display:grid;height:clamp(575px,62cqw,680px);gap:8px;padding:8px;grid-template-columns:max(151px,var(--lane)) minmax(0,1fr) max(171px,var(--talk));grid-template-rows:minmax(0,1fr)}
+#ba-five .ba-frame[data-plan=b] .grid {grid-template-columns:minmax(0,1fr) max(310px,36%)}
+#ba-five .ba-frame .grid.big {grid-template-columns:100%}
+#ba-five .ba-frame .col {display:flex;flex-direction:column;gap:8px;min-height:0}
+#ba-five .ba-frame .dual {display:grid;grid-template-columns:1.1fr 1fr;gap:7px}
+#ba-five .ba-frame .box {background:var(--paper);border-radius:7px;box-shadow:0 1px 2px #00000008;padding:11px;container-type:inline-size}
+#ba-five .ba-frame .head {justify-content:space-between;font-weight:600;margin-bottom:9px;flex-wrap:wrap}
+#ba-five .ba-frame .head small {font-weight:400}
+#ba-five .ba-frame .row,.ba-frame .team-top {justify-content:space-between}
+#ba-five .ba-frame .left {--team:var(--L)}
+#ba-five .ba-frame .right {--team:var(--R)}
+#ba-five .ba-frame .tint {color:var(--team,var(--ink))}
+#ba-five .ba-frame .top {display:grid;grid-template-columns:minmax(0,1fr) 60px minmax(0,1fr);align-items:center;gap:10px;padding:11px;background:var(--paper);border-radius:7px}
+#ba-five .ba-frame .team-top {font-size:12px;flex-wrap:wrap;gap:2px 4px}
+#ba-five .ba-frame .team-top b {font-size:13px}
+#ba-five .ba-frame .hp,.ba-frame .meter {background:var(--edge);overflow:hidden;border-radius:3px;height:6px;margin:6px 0}
+#ba-five .ba-frame .hp i,.ba-frame .meter i {display:block;height:100%;background:var(--team,var(--sub))}
+#ba-five .ba-frame .right .hp i {margin-left:auto}
+#ba-five .ba-frame .picks {display:flex;gap:4px;flex-wrap:wrap}
+#ba-five .ba-frame .right .picks {justify-content:flex-end}
+#ba-five .ba-frame .picks button {display:inline-flex;gap:3px;align-items:center;font-size:11px;background:var(--quiet);border:1px solid transparent;padding:3px 5px}
+#ba-five .ba-frame .picks button:is(:hover,[aria-pressed=true]) {border-color:var(--team);color:var(--team)}
+#ba-five .ba-frame .clock {text-align:center;font-size:12px;color:var(--sub)}
+#ba-five .ba-frame .clock b {display:block;color:var(--ink);font-size:21px;line-height:1.25}
+#ba-five .ba-frame .clock small {display:block;letter-spacing:.04em}
+#ba-five .ba-frame .field {display:grid;place-items:center;min-height:148px;flex:1;position:relative;container-type:size;background:var(--paper);border-radius:7px;overflow:hidden}
+#ba-five .ba-frame .mat {width:min(100cqw,177.777cqh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;box-sizing:border-box;
+  background-color:var(--court);background-image:linear-gradient(to right,color-mix(in srgb,var(--line) 43%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--line) 43%,transparent) 1px,transparent 1px);
+  background-size:6.25% 11.1111%;border:1px solid var(--line)}
+#ba-five .ba-frame .mat:before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--L) 7%,transparent),transparent 35% 65%,color-mix(in srgb,var(--R) 7%,transparent));border-inline:3px solid var(--L);border-right-color:var(--R)}
+#ba-five .ba-frame .mat:after {content:"";position:absolute;width:23%;aspect-ratio:1;left:50%;top:50%;translate:-50% -50%;border:1px solid var(--line);border-radius:50%;pointer-events:none}
+#ba-five .ba-frame .divide {height:100%;position:absolute;left:50%;border-left:1px dashed var(--line)}
+#ba-five .ba-frame .ball {position:absolute;translate:-50% -50%;width:var(--diam);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:var(--paper);color:var(--ink);border:clamp(2px,.55cqw,4px) solid var(--team);z-index:1;box-shadow:0 2px 3px #1424361a;font-weight:600;font-size:clamp(12px,2.4cqw,22px)}
+#ba-five .ba-frame .ball.right {border-style:dashed}
+#ba-five .ba-frame .ball:before {content:"";position:absolute;left:50%;translate:-50%;bottom:-23%;width:72%;height:8%;background:linear-gradient(90deg,var(--team) var(--life),var(--edge) var(--life));border-radius:4px}
+#ba-five .ba-frame .ball:is(:hover,[aria-pressed=true]) {box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink);z-index:2}
+#ba-five .ba-frame .ball.dense {border-width:1.5px;background:color-mix(in srgb,var(--team) 19%,var(--paper))}
+#ba-five .ba-frame .ball.dense:before {display:none}
+#ba-five .ba-frame .ball.dense span {font-size:clamp(8px,1.35cqw,14px)}
+#ba-five .ba-frame .flow {position:absolute;z-index:3;top:4%;left:6%;display:flex;justify-content:space-between;width:88%;pointer-events:none;font-size:12px;text-shadow:1px 1px var(--paper),-1px -1px var(--paper);font-weight:600}
+#ba-five .ba-frame .flow span:last-child {margin-top:13px}
+#ba-five .ba-frame .name {flex:1}
+#ba-five .ba-frame .rank {display:grid;align-items:center;grid-template-columns:13px 1fr auto;gap:4px;padding:4px 1px;font-size:12px}
+#ba-five .ba-frame .rank.my {background:var(--quiet);border-radius:4px;font-weight:600}
+#ba-five .ba-frame .rank .who {display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+#ba-five .ba-frame .rank .who small {font-size:11px}
+#ba-five .ba-frame .score,.ba-frame .stats {padding:10px}
+#ba-five .ba-frame .stats {display:flex;flex-direction:column}
+#ba-five .ba-frame .intent {flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#ba-five .ba-frame .intent .meter {height:5px;margin:5px 0 3px}
+#ba-five .ba-frame .intent .line {font-size:12px;justify-content:space-between}
+#ba-five .ba-frame .stats .hit {display:grid;grid-template-columns:1fr auto;gap:1px 3px;text-align:left;width:100%;font-size:12px;padding:3px 1px}
+#ba-five .ba-frame .stats .hit[aria-pressed=true] {background:var(--quiet)}
+#ba-five .ba-frame .hit .meter {grid-column:1/-1;margin:1px 0 2px;height:3px}
+#ba-five .ba-frame .detail {font-size:12px}
+#ba-five .ba-frame .tall {flex:1}
+#ba-five .ba-frame .empty {height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:var(--sub);text-align:center}
+#ba-five .ba-frame .pick-pic {display:grid;place-items:center;border-radius:50%;width:40px;height:40px;background:var(--quiet);border:1px dashed var(--sub);font-size:19px}
+#ba-five .ba-frame .tall .info {display:grid;grid-template-columns:1fr 1fr;gap:12px 5px;margin-top:14px}
+#ba-five .ba-frame .info b {display:block;font-size:14px}
+#ba-five .ba-frame .detail .bodytext {margin-top:9px;color:var(--sub)}
+#ba-five .ba-frame .compact .empty {flex-direction:row;flex-wrap:wrap}
+#ba-five .ba-frame .compact .pick-pic {display:none}
+#ba-five .ba-frame .compact .info {display:flex;flex-wrap:wrap;gap:3px 13px}
+#ba-five .ba-frame .compact .info b {display:inline;font-size:12px;margin-left:4px}
+#ba-five .ba-frame .compact .head {margin-bottom:4px}
+#ba-five .ba-frame .compact .bodytext {margin-top:4px}
+#ba-five .ba-frame .chats {flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+#ba-five .ba-frame .chatlog {flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:11px;min-height:0;overflow:hidden;font-size:12px;overflow-wrap:anywhere}
+#ba-five .ba-frame .chatlog div {flex-shrink:0}
+#ba-five .ba-frame .chatlog b {margin-right:6px}
+#ba-five .ba-frame .chatline {padding:6px 7px;background:var(--quiet);border-radius:5px;margin-top:7px}
+#ba-five .ba-frame .chatline input {flex:1;font-size:12px}
+#ba-five .ba-frame .chatline button {font-weight:600;font-size:12px}
+#ba-five .ba-frame .bet {display:flex;flex-direction:column;gap:9px}
+#ba-five .ba-frame .choices,.ba-frame .ratios {display:flex;gap:5px}
+#ba-five .ba-frame .choices button,.ba-frame .ratios button {flex:1;background:var(--quiet);padding:5px 0;font-size:12px}
+#ba-five .ba-frame .choices button {font-size:13px;font-weight:600;padding:7px 0}
+#ba-five .ba-frame .choices button[aria-pressed=true] {background:var(--team,var(--ink));color:light-dark(white,#141b26)}
+#ba-five .ba-frame .ratios button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+#ba-five .ba-frame .stake {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ba-five .ba-frame .stake input {flex:1;accent-color:var(--ink);min-width:65px}
+#ba-five .ba-frame .stake .ratios {flex:1.5;min-width:185px}
+#ba-five .ba-frame .bet .row {font-size:12px;flex-wrap:wrap}
+#ba-five .ba-frame .gain {color:var(--pos)}
+#ba-five .ba-frame .side {flex:1;justify-content:space-evenly}
+#ba-five .ba-frame .side .choices {flex-direction:column}
+#ba-five .ba-frame .side .stake .ratios {min-width:100%;gap:2px}
+#ba-five .ba-frame .side .ratios button {font-size:11px}
+#ba-five .ba-frame .events {display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;font-size:12px}
+#ba-five .ba-frame .events span {flex:1 0 auto}
+#ba-five .ba-frame .compactboard {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;background:var(--paper);border-radius:6px;padding:6px;font-size:12px}
+#ba-five .ba-frame .compactboard .seat {text-align:center}
+#ba-five .ba-frame .compactboard b {display:block}
+#ba-five .ba-frame .big .bet {display:grid;grid-template-columns:minmax(166px,1fr) minmax(268px,1.65fr) minmax(145px,1fr);align-items:center;padding:7px}
+#ba-five .ba-frame .big .bet .ratios {min-width:155px}
+#ba-five .ba-frame .big .bet .ratios button {font-size:11px}
+#ba-five .ba-frame .big .bet .stake {gap:4px}
+#ba-five .ba-frame .big .bet .stake input {min-width:52px}
+#ba-five .ba-frame .side .choices button {display:flex;align-items:center;justify-content:space-between;padding-inline:10px}
+#ba-five .ba-frame .side button[aria-pressed=true] small {color:inherit}
+#ba-five .ba-frame .chatlog {justify-content:start;margin-top:auto;flex:0 1 auto}
+#ba-five .ba-frame .chatlog {flex-direction:column-reverse}
+#ba-five .ba-frame .grid:not(.big) .field {background:var(--court)}
+#ba-five .ba-frame .field .mat {border-radius:4px}
+#ba-five .ba-frame .grid.big .field {background:var(--court)}
+#ba-five .ba-frame .score .rank .who:has(.locked) {display:flex;gap:1px 3px;font-size:11px}
+#ba-five .ba-frame .rank .who .locked {white-space:nowrap}
+#ba-five .ba-frame .grid.big .compactboard .seat {white-space:nowrap}
+@container baTest (max-width:850px){
+  #ba-five .ba-frame .grid {gap:6px;padding:6px}
+  #ba-five .ba-frame .box {padding:8px}
+  #ba-five .ba-frame .top {padding:8px;gap:6px;grid-template-columns:minmax(0,1fr) 49px minmax(0,1fr)}
+  #ba-five .ba-frame .team-top {font-size:11px}
+  #ba-five .ba-frame .picks {gap:3px}
+  #ba-five .ba-frame .picks button {padding:3px}
+  #ba-five .ba-frame .score .rank {font-size:11px}
+  #ba-five .ba-frame .dual {gap:5px}
+  #ba-five .ba-frame .compactboard {grid-template-columns:repeat(4,1fr)}
+}
+@container baTest (max-width:670px){
+  #ba-five .ba-frame .big .bet {display:flex;align-items:stretch}
+  #ba-five .ba-frame .grid,#ba-five .ba-frame[data-plan=b] .grid {height:auto;grid-template-columns:1fr 1fr;grid-template-rows:auto;align-items:stretch}
+  #ba-five .ba-frame .view {order:-1;grid-column:1/-1}
+  #ba-five .ba-frame[data-plan=b] .data {grid-column:1/-1}
+  #ba-five .ba-frame .field {flex:none;height:54cqw}
+  #ba-five .ba-frame .col .chats {min-height:200px;max-height:405px}
+  #ba-five .ba-frame .bet .stake .ratios {min-width:100%}
+  #ba-five .ba-frame .top {gap:3px}
+  #ba-five .ba-frame .head {gap:2px}
+  #ba-five .ba-frame .rank {padding:3px 0;gap:2px}
+  #ba-five .ba-frame .side .ratios {flex-wrap:wrap}
+  #ba-five .ba-frame .side .ratios button {min-width:29px}
+  #ba-five .ba-tag {display:none}
+  #ba-five .ba-frame .flow {font-size:11px}
+  #ba-five .ba-tools button,#ba-five .ba-tools select {padding:6px 8px}
+}
+@container baTest (max-width:385px){
+  #ba-five .ba-frame .picks button {padding:2px}
+  #ba-five .ba-frame .top {padding:6px}
+  #ba-five .ba-frame .clock b {font-size:16px}
+  #ba-five .ba-frame .compactboard {gap:3px;font-size:11px}
+  #ba-five .ba-frame .team-top b {font-size:12px}
+  #ba-five .ba-frame .detail .info {gap:4px}
+}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('ba-five');
+  const frames=Array.from(root.querySelectorAll('.ba-frame'));
+  const roster={
+    盾:['盾卫',125,3,10,41,23,'初始护盾 20，优先抵挡正面伤害。'],
+    弓:['弓箭手',85,0,7,57,49,'满蓝射出穿透箭，后续伤害逐次减半。'],
+    斧:['巨斧战士',125,1,22,61,71,'蓄力后挥出一次大范围弧形攻击。'],
+    剑:['剑士',100,2,10,68,33,'接近对手，用横斩攻击。'],
+    法:['法师',80,0,7,72,39,'火球命中爆炸，满蓝召唤延迟落下的陨石。']
+  };
+  const samples=[
+    ['Nori',1780,'R',890],['Mika',1320,'L',330],['我',1000,'L',500],['Echo',920,'L',460],
+    ['七月',810,'R',405],['Kite',780,'D',78],['松果',600,'',0],['Iris',440,'R',110]
+  ];
+  const labels={L:'左方',R:'右方',D:'平局','':'跳过'};
+  const short={L:'左',R:'右',D:'平','':'—'};
+  const side=x=>x==='L'?'left':x==='R'?'right':'';
+  const fmt=n=>n.toLocaleString('en-US');
+  const ratios=[0,10,25,50,75,100], amounts=[0,100,250,500,750,1000];
+  const gains={L:[0,105,281,625,1031,1500],D:[0,950,2563,5750,9563,14000]};
+  const state={fight:false,n:3,zoom:false,fly:false,pick:'L',stake:3,focus:''};
+  const messages=[];
+  const active=(x)=>' aria-pressed="'+!!x+'"';
+  function restore(source){
+    const s=source?.privateContent;
+    if(!s) return;
+    for(const key of ['fight','fly','zoom']) if(typeof s[key]==='boolean')state[key]=s[key];
+    if([3,8,50].includes(s.n))state.n=s.n;
+    if(['L','R','D',''].includes(s.pick))state.pick=s.pick;
+    if(Number.isInteger(s.stake)&&s.stake>=0&&s.stake<=5)state.stake=s.stake;
+    state.focus=typeof s.focus==='string' && /^[LR](盾|弓|斧|剑|法|[0-9]{1,2})$/.test(s.focus)?s.focus:'';
+  }
+  const save=()=>window.openai?.setWidgetState?.({privateContent:{...state},modelContent:null})?.catch(()=>{});
+  restore(window.openai?.widgetState);
+  function scene(t){
+    const left=t==='L', n=state.n;
+    const types=n===3?(left?'盾弓弓':'斧剑法'):n===8?(left?'盾盾剑弓弓弓法法':'斧剑剑剑弓法法法'):(left?'盾'.repeat(20)+'剑'.repeat(10)+'弓'.repeat(20):'斧'.repeat(10)+'剑'.repeat(20)+'法'.repeat(20));
+    const pre=n===3?[[33,50],[14,28],[14,72]]:[[34,24],[36,51],[34,78],[22,18],[23,40],[22,63],[11,32],[12,76]];
+    const live=n===3?[[45,50],[22,32],[24,73]]:[[45,20],[45,51],[43,80],[32,27],[29,51],[30,72],[17,37],[19,81]];
+    const units=Array.from(types,(mark,i)=>{
+      const [title,max,arm,atk,now,hit,text]=roster[mark];
+      const hp=state.fight?(mark==='弓'&&i===2?74:now):max;
+      const dmg=mark==='弓'&&i===2?32:hit;
+      const p=n===50?[(state.fight?46:37)-Math.floor(i/10)*6.4+Math.sin(i*3)*.65,9+9*(i%10)+Math.cos(i*2)*.85]:(state.fight?live:pre)[i];
+      const x=left?p[0]:100-p[0], y=left?p[1]:100-p[1];
+      return {id:t+i,t,mark,title,max,arm,atk,hp,dmg,text,x,y,num:types.slice(0,i+1).split(mark).length-1};
+    });
+    const groups=Array.from(new Set(types)).map(key=>({key,count:units.filter(u=>u.mark===key).length}));
+    const hp=units.reduce((s,u)=>s+u.hp,0),max=units.reduce((s,u)=>s+u.max,0);
+    const shield=state.fight?0:units.filter(u=>u.mark==='盾').length*20;
+    return {t,units,groups,hp,max,shield};
+  }
+  function team({t,groups,hp,max,shield}){
+    const list=groups.map(({key,count})=>'<button data-id="'+t+key+'" aria-label="'+labels[t]+roster[key][0]+'，'+count+' 名"'+active(state.focus===t+key)+'>'+key+' ×'+count+'</button>').join('');
+    return '<div class="'+side(t)+'"><div class="team-top"><b class="tint">'+labels[t]+'</b><span>'+fmt(hp)+' / '+fmt(max)+'</span><small>盾 '+shield+'</small></div><div class="hp"><i style="width:'+100*hp/max+'%"></i></div><div class="picks">'+list+'</div></div>';
+  }
+  function field(l,r,all){
+    const balls=all.map(u=>{
+      const chosen=state.focus===u.id||state.focus===u.t+u.mark;
+      const diameter=state.n===3?10:state.n===8?7.2:3.7;
+      const title=labels[u.t]+u.title+' '+u.num+'，生命 '+u.hp;
+      const px=diameter*(u.mark==='盾'?1.18:1);
+      return '<button class="ball '+side(u.t)+(state.n===50?' dense':'')+'" aria-label="'+title+'" data-id="'+u.id+'"'+active(chosen)+' style="left:'+u.x+'%;top:'+u.y+'%;--diam:'+px+'%;--life:'+100*u.hp/u.max+'%"><span>'+(state.n===50?'':u.mark)+'</span></button>';
+    }).join('');
+    const fly=state.fly?'<div class="flow"><span>'+(state.fight?'这箭穿到后排了！':'双弓能打穿吗？')+'</span><span>'+(state.fight?'还有机会！':'我看好右方')+'</span></div>':'';
+    const timer=state.fight?'观赛':'公开预测';
+    return '<div class="top">'+team(l)+'<div class="clock"><small>第 3 / 8 场</small><b>'+(state.fight?'00:09':'00:16')+'</b><small>'+timer+'</small></div>'+team(r)+'</div><div class="field"><div class="mat" role="group" aria-label="战场位置示例"><div class="divide"></div>'+balls+fly+'</div></div>';
+  }
+  function panel(name,badge,content,classes){
+    return '<div class="box '+classes+'"><div class="head">'+name+'<small>'+badge+'</small></div>'+content+'</div>';
+  }
+  function choice(i){
+    const s=i===2?state.pick:samples[i][2],amt=i===2?amounts[state.stake]:samples[i][3];
+    return state.fight&&!amt?'':s;
+  }
+  function points(big){
+    const seats=samples.map(([name,pts,,amount],i)=>{
+      const t=choice(i), money=t?(i===2?amounts[state.stake]:amount):0;
+      const locked=t?short[t]+' '+money+' · '+Math.round(money*100/pts)+'%':'跳过';
+      const wallet=fmt(pts-(state.fight?money:0));
+      if(big)return '<div class="seat"><small>'+(i+1)+' '+name+'</small><b>'+wallet+'</b></div>';
+      return '<div class="rank '+(i===2?'my':'')+'"><small>'+(i+1)+'</small><div class="who">'+name+'<small class="tint '+side(t)+(state.fight?' locked':'')+'">'+(state.fight?locked:short[t])+'</small></div><b>'+wallet+'</b></div>';
+    }).join('');
+    return big?'<div class="compactboard">'+seats+'</div>':panel('玩家点数榜',state.fight?'扣款后':'8 人',seats,'score');
+  }
+  function stat(all,tall){
+    if(!state.fight){
+      const values=['L','D','R'].map(t=>{
+        const count=samples.filter((v,i)=>choice(i)===t).length;
+        return '<div class="'+side(t)+'"><div class="line"><b class="tint">'+labels[t]+'</b><span>'+count+' 人</span></div><div class="meter"><i style="width:'+count*12.5+'%"></i></div></div>';
+      }).join('');
+      return panel('公开意向','<span>还剩 6 秒</span>','<div class="intent">'+values+'</div>','stats '+(tall?'tall':''));
+    }
+    const rows=[...all].sort((x,y)=>y.dmg-x.dmg).slice(0,6).map(u=>'<button data-id="'+u.id+'" class="hit '+side(u.t)+'"'+active(state.focus===u.id)+'><span><b class="tint">'+short[u.t]+'</b> '+u.title+' '+u.num+'</span><b>'+u.dmg+'</b><div class="meter"><i style="width:'+100*u.dmg/71+'%"></i></div></button>').join('');
+    return panel('伤害榜','前 6 名',rows,'stats '+(tall?'tall':''));
+  }
+  function detail(all,tall){
+    const cls='detail '+(tall?'tall':'compact');
+    const single=all.find(u=>u.id===state.focus);
+    const a=single||all.find(u=>u.t+u.mark===state.focus);
+    if(!a)return '<div class="box '+cls+'"><div class="empty"><span class="pick-pic">?</span><b>角色详情</b><span>点选头像或球体查看</span></div></div>';
+    const name=labels[a.t]+' · '+a.title+(single?' '+a.num:'');
+    const data=[['生命',single?a.hp+' / '+a.max:a.max],['护盾',a.mark==='盾'&&!(single&&state.fight)?20:0],['攻击',a.atk],['防御',a.arm]];
+    const html='<div class="info">'+data.map(p=>'<div><small>'+p[0]+'</small><b>'+p[1]+'</b></div>').join('')+'</div><div class="bodytext">'+(single&&state.fight?'累计伤害 '+a.dmg+' · ':'')+a.text+'</div>';
+    return panel('<span class="tint">'+name+'</span>','<button data-do="close" aria-label="关闭详情">关闭</button>',(single?'实例属性':'基础属性')+html,cls+' '+side(a.t));
+  }
+  function chat(full){
+    const lines=[['Echo','刚才差一点就平了'],['松果','这场阵型有意思'],['Kite','我想看看法师的陨石'],['Mika','先看前排能扛多久'],['Nori','右方有机会'],['Iris','我也在看右方'],['七月','这次相信法师'],['Mika','左方的弓手位置不错']];
+    if(state.fight)lines.push(['松果','护盾破了！'],['Nori','这波好险']);
+    const log=lines.slice(full?-9:-3).reverse().map(([name,msg])=>'<div><b>'+name+'</b>'+msg+'</div>').join('');
+    return panel('聊天室','本局 · 8 人','<div class="chatlog" aria-live="polite">'+log+'</div><form class="chatline"><input type="text" maxlength="48" autocomplete="off" placeholder="试写消息" aria-label="本地聊天示例"><button type="submit">发送</button></form>','chats');
+  }
+  function bet(sidebar){
+    const who=state.pick, n=state.stake;
+    const picks=['L','D','R'].map(t=>{
+      const votes=sidebar?'<small>'+samples.filter((_,i)=>choice(i)===t).length+' 人</small>':'';
+      return '<button class="'+side(t)+'" data-pick="'+t+'"'+active(who===t)+'>'+labels[t]+(t==='D'?'':'胜')+votes+'</button>';
+    }).join('');
+    const steps=ratios.slice(1).map((p,i)=>'<button data-val="'+(i+1)+'"'+active(n===i+1)+'>'+p+'%</button>').join('');
+    const gain=n&&who?'命中净收益 <b class="gain">+'+fmt(gains[who==='D'?'D':'L'][n])+'</b>':'当前将跳过';
+    return '<div class="box bet '+(sidebar?'side':'')+'"><div class="choices">'+picks+'</div><div class="stake"><b>'+fmt(amounts[n])+' 点</b><input type="range" aria-label="投入比例示例" min="0" max="5" step="1" value="'+n+'" aria-valuetext="'+ratios[n]+'%"><div class="ratios">'+steps+'</div></div><div class="row"><span>'+gain+'</span><button data-do="skip">跳过</button></div></div>';
+  }
+  function events(){
+    const tip=state.pick&&state.stake?labels[state.pick]+' · '+amounts[state.stake]+' 点':'跳过';
+    return '<div class="box events"><span>我的预测　<b>'+tip+'</b></span><span><small>00:09</small>　左方盾卫护盾耗尽</span></div>';
+  }
+  const col=(inside,extra='')=>'<div class="col '+extra+'">'+inside+'</div>';
+  function draw(){
+    const l=scene('L'),r=scene('R'),all=[...l.units,...r.units];
+    const arena=field(l,r,all), play=state.fight?events():bet(false);
+    const view=(tail)=>col(arena+tail,'view');
+    for(const frame of frames){
+      let html;
+      if(state.zoom){
+        html=view((state.focus?detail(all,false):'')+play+points(true));
+      }else if(frame.dataset.plan==='a'){
+        html=col(stat(all,true)+detail(all,true))+view(play)+col(points(false)+chat(false));
+      }else if(frame.dataset.plan==='b'){
+        html=view(play)+col('<div class="dual">'+points(false)+stat(all,false)+'</div>'+detail(all,false)+chat(false),'data');
+      }else{
+        html=col(points(false)+(state.fight?stat(all,true):bet(true)))+view((state.fight?events():'')+detail(all,false))+col(chat(true));
+      }
+      frame.innerHTML='<div class="grid '+(state.zoom?'big':'')+'">'+html+'</div>';
+      for(const msg of messages){
+        const row=document.createElement('div');
+        row.textContent='我　'+msg;
+        frame.querySelector('.chatlog')?.prepend(row);
+      }
+    }
+    root.querySelector('select').value=String(state.n);
+    for(const el of root.querySelectorAll('[data-phase]'))el.setAttribute('aria-pressed',String((el.dataset.phase==='fight')===state.fight));
+    const zoom=root.querySelector('[data-do="zoom"]'), fly=root.querySelector('[data-do="fly"]');
+    zoom.setAttribute('aria-pressed',String(state.zoom));
+    zoom.textContent=state.zoom?'还原布局':'放大战场';
+    fly.setAttribute('aria-pressed',String(state.fly));
+    fly.textContent=state.fly?'弹幕开':'弹幕关';
+  }
+  function update(from){
+    const frame=from?.closest('.ba-frame');
+    const key=from?.dataset?Object.keys(from.dataset)[0]:null;
+    const query=key?'[data-'+key+'="'+from.dataset[key]+'"]':from?.type==='range'?'input[type=range]':null;
+    draw();
+    if(frame&&query)frame.querySelector(query)?.focus({preventScroll:true});
+    save();
+  }
+  root.addEventListener('click',event=>{
+    const b=event.target.closest('button');
+    if(!b||!b.closest('.ba-tools,.ba-frame'))return;
+    const d=b.dataset;
+    if(d.phase)state.fight=d.phase==='fight';
+    else if(d.do==='zoom')state.zoom=!state.zoom;
+    else if(d.do==='fly')state.fly=!state.fly;
+    else if(d.do==='close')state.focus='';
+    else if(d.id)state.focus=state.focus===d.id?'':d.id;
+    else if(d.pick)state.pick=state.pick===d.pick?'':d.pick;
+    else if(d.val)state.stake=Number(d.val);
+    else if(d.do==='skip'){state.pick='';state.stake=0}
+    else return;
+    update(b);
+  });
+  root.addEventListener('change',e=>{
+    if(e.target.matches('select')){state.n=Number(e.target.value);state.focus=''}
+    else if(e.target.type==='range')state.stake=Number(e.target.value);
+    else return;
+    update(e.target);
+  });
+  root.addEventListener('submit',e=>{
+    e.preventDefault();
+    const field=e.target.querySelector('input'), text=field.value.trim();
+    if(!text)return;
+    const frame=e.target.closest('.ba-frame');
+    messages.push(text);
+    if(messages.length>8)messages.shift();
+    draw();
+    frame.querySelector('.chatline input').focus({preventScroll:true});
+  });
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&state.zoom){state.zoom=false;update()}
+  });
+  window.addEventListener('openai:set_globals',e=>{
+    const value=e.detail?.globals?.widgetState;
+    if(value){restore(value);draw()}
+  });
+  draw();
+  if(globalThis.Tweak){
+    for(const frame of frames){
+      const spec={width:22};
+      const tweak=new Tweak({container:frame,onChange:()=>frame.style.setProperty('--talk',spec.width+'%')});
+      if(frame.dataset.plan!=='b')tweak.addSlider(spec,'width',{label:'聊天室栏宽',min:19,max:27,step:1,unit:'%'});
+    }
+  }
+})();
+</script>
