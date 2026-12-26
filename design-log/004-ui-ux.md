@@ -98,13 +98,13 @@
 
 ## 10. 交接资料
 
-本地概念参考位于仓库的 `generated_images/`。这些是当时的探索图，其他检出环境可能缺失。图上旧蓝红配色、几何标记、临时数值与控件位置不覆盖文字决策。
+以下是早期界面概念图。图上旧蓝红配色、几何标记、临时数值与控件位置不覆盖文字决策。
 
 | 本地文件 | 使用范围 |
 |---|---|
-| `exec-bdc3fd02-032c-4c9a-a289-ac933e07f6c3.png` | 首版 3v3 的角色气质与界面装饰 |
-| `exec-adcd5e38-b179-4648-bcfa-86e20cd7417f.png` | 简化版 3v3 的信息密度与场景方向 |
-| `exec-46339fc1-83ec-4d6a-8718-85fcf5fd4438.png` | 剑士 A/B/C 精细度对照 |
+| [arena-3v3.png](references/concepts/arena-3v3.png) | 首版 3v3 的角色气质与界面装饰 |
+| [arena-3v3-simplified.png](references/concepts/arena-3v3-simplified.png) | 简化版 3v3 的信息密度与场景方向 |
+| [swordsman-detail.png](references/concepts/swordsman-detail.png) | 剑士 A/B/C 精细度对照 |
 
 《世界弹射物语》参考像素美术、轻量界面及音乐。若可读取原视频，ref_gameplay1.mov 参考球体、武器与命中反馈，ref_明日方舟1.mov 参考观察、预测、观赛与收益反馈的衔接。原始参考资料不能替代项目规则。
 

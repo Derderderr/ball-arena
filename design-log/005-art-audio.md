@@ -71,15 +71,15 @@
 
 ### 本地概念参考
 
-以下图片仅用于讨论，位于仓库的 `generated_images/`。它们在当前工作区可读，未纳入本次文档提交范围。其他检出环境可能缺失。构图、角色数量和范围圈以实际规则为准。
+以下概念图仅用于设计讨论。构图、角色数量和范围圈以实际规则为准。游戏使用的背景见[天空庭院](../src/assets/courtyard.png)。
 
 | 文件 | 用途 |
 |---|---|
-| `exec-6a2f0b24-9996-4046-b87e-00ced5b8cc08.png` | 角色 V1，统一彩色领巾方案已替换 |
-| `exec-81455f2f-8362-4953-81d2-39be253c9f56.png` | 角色 V2，当前造型基准 |
-| `exec-6c3c1518-d2c1-4b84-be56-4854204038c4.png` | 无血条小队与密集阵容示意 |
-| `exec-c11fa28e-4b1a-49ec-afd8-97f03c571e63.png` | 上方为首图天空庭院，下方两图为后续参考 |
-| `exec-4b7cad1d-393c-4b1c-8643-ce0dc35f7586.png` | 陨石、命中和灾害探索，旧风暴效果未采用 |
+| [roles-v1.png](references/concepts/roles-v1.png) | 角色 V1，统一彩色领巾方案已替换 |
+| [roles-v2.png](references/concepts/roles-v2.png) | 角色 V2，当前造型基准 |
+| [roster-density.png](references/concepts/roster-density.png) | 无血条小队与密集阵容示意 |
+| [map-concepts.png](references/concepts/map-concepts.png) | 上方为首图天空庭院，下方两图为后续参考 |
+| [meteor-and-storm.png](references/concepts/meteor-and-storm.png) | 陨石、命中和灾害探索，旧风暴效果未采用 |
 
 ## 7. 验证计划
 
