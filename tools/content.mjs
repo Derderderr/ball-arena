@@ -55,14 +55,16 @@ export function validateCharacter(c) {
     sweep:['arc','inner','outer','thickness'],push:['width','thickness','reach'],shot:['speed','radius']
   }
   for(const key of fields[w.kind]) assert.ok(Number.isFinite(w[key]) && w[key]>0,c.id+' '+key)
+  if(w.kind==='shot' && w.blast!==undefined) assert.ok(Number.isInteger(w.blast) && w.blast>=0)
   if(c.critical) {
     assert.ok(c.dash>0 && c.critical.chance>=0 && c.critical.chance<=1 && c.critical.multiplier>0)
     assert.equal(typeof c.critical.firstGuaranteed,'boolean')
   }
   const s=c.mana?.skill
   if(s) {
-    for(const k of {evergreen:['amount','range','ticks'],power_arrow:['multiplier','currentHpRatio'],meteor:['delay','damage','radius'],summon:['limit']}[s.kind])
+    for(const k of {evergreen:['amount','range','ticks'],power_arrow:['multiplier','currentHpRatio'],meteor:['delay','damage'],summon:['limit']}[s.kind])
       assert.ok(Number.isFinite(s[k]) && s[k]>0,c.id+' '+k)
+    if(s.kind==='meteor') assert.ok(Number.isInteger(s.radius) && s.radius>=0)
     if(s.kind==='summon') assert.ok(config[s.character]?.summonOnly)
     if(s.kind==='evergreen') assert.ok(w.kind==='shot' && Number.isInteger(s.ticks) && c.healingAttack)
     if(s.kind==='power_arrow') assert.ok(w.kind==='shot' && !w.blast && s.currentHpRatio<=1)

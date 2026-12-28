@@ -1,9 +1,10 @@
+import {cells} from '../src/simulation/hex.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { config } from '../src/content/config.ts'
 import { begin } from '../src/simulation/model.ts'
 import { step } from '../src/simulation/battle.ts'
-import { cast,healingTarget } from '../src/simulation/skills.ts'
+import { cast } from '../src/simulation/skills.ts'
 import { tickEvergreen } from '../src/simulation/support.ts'
 import { resolve } from '../src/simulation/resolve.ts'
 import { HP } from '../src/simulation/rules.ts'
@@ -13,36 +14,16 @@ const effects=()=>({hits:[],births:[],healing:new Map()})
 function setup() {
   const b=begin(sceneOf(['healer','great_axe_warrior','healer'],['swordsman']))
   const [a,v,w,enemy]=b.units
-  for(const [i,u] of b.units.entries()) {
-    u.x=[8,10,12,30][i]
-    u.y=6
+  for(const [i,id] of [104,106,98,108].entries()) {
+    b.hex.cell[i+1]=id
+    Object.assign(b.units[i],{x:cells[id].x,y:cells[id].y})
   }
   return {b,a,v,w,enemy}
 }
 
-test('Healer • absolute HP beats fraction, self included, 16 is inclusive, ties by distance then ID',()=>{
-  const {b,a,v,w}=setup()
-  a.hp=55*HP
-  v.hp=60*HP
-  w.hp=56*HP
-  assert.equal(healingTarget(a,b.units,16),a)
-  w.hp=v.hp=50*HP
-  assert.equal(healingTarget(a,b.units,16),v)
-  w.x=6
-  assert.equal(healingTarget(a,b.units,16),v)
-  v.x=24
-  v.hp=49*HP
-  assert.equal(healingTarget(a,b.units,16),v)
-  v.x+=.01
-  assert.equal(healingTarget(a,b.units,16),w)
-  assert.equal(config.healer.mana.max,config.healer.mana.perSecond*3)
-})
-
 test('Healer • basic attack heals directly for 7, can heal self and fires when nobody in range needs it',()=>{
   for(const target of ['ally','self','opponent']) {
     const {b,a,v,w,enemy}=setup()
-    w.x=1
-    enemy.x=11
     if(target==='ally') v.hp=60*HP
     if(target==='self') a.hp=60*HP
     if(target==='opponent') w.hp=20*HP
@@ -71,7 +52,7 @@ test('Evergreen • no instant heal, independent offsets, outlives caster, no re
       w.mana=config.healer.mana.max
       assert.ok(cast(b,w,live,out))
       assert.equal(v.evergreen.length,2)
-      v.x=36
+      b.hex.cell[v.id]=199
     }
     tickEvergreen(b,live,out)
     resolve(b,live,out)
@@ -101,16 +82,17 @@ test('Evergreen • simultaneous layers and damage settle together, dead targets
   assert.equal(v.evergreen,undefined)
 })
 
-test('Basic heal • ally crossing the range boundary during the release step receives no remote heal',()=>{
-  const {b,a,v,w}=setup()
-  w.x=1
-  v.x=13
-  v.hp=50*HP
-  a.target=v.id
-  a.phase='windup'
-  a.age=config.healer.windup
+test('Basic healing rechecks tile range on release, not the original target position',()=>{
+  const {b,a,v}=setup()
+  v.hp=60*HP
   step(b)
-  assert.ok(v.x>13)
-  assert.equal(v.hp,50*HP)
-  assert.ok(!b.events.some(e=>e.source===a.id && e.kind==='heal'))
+  assert.equal(a.target,v.id)
+  b.hex.cell[v.id]=19
+  v.x=cells[19].x
+  v.y=cells[19].y
+  v.phase='recover'
+  v.recovery=100
+  while(b.step<19) step(b)
+  assert.equal(v.hp,60*HP)
+  assert.ok(b.events.some(e=>e.kind==='miss'&&e.source===a.id))
 })

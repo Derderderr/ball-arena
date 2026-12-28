@@ -1,3 +1,5 @@
+import { grid, ranges, zoom, camera, areaTiles, danger } from './hex.ts'
+import { blocker } from '../simulation/hex.ts'
 import { config, field } from '../content/config.ts'
 import { HP, OVERTIME, LIMIT } from '../simulation/rules.ts'
 import { type Battle, type BattleEvent, type Unit } from '../simulation/model.ts'
@@ -44,11 +46,6 @@ function ground(g:Context,b:Battle) {
         a=p
       }
     }
-  }
-  if(!b.step) {
-    g.setLineDash([.15,.12])
-    for(const x of [field.zone,w-field.zone]) line(g,{x,y:0},{x,y:h},.045,'#59677699')
-    g.setLineDash([])
   }
 }
 
@@ -117,7 +114,7 @@ function weapon(g:Context,u:Unit,step=-1) {
 }
 
 function fighter(g:Context,u:Unit,b:Battle,hit:boolean,bars:boolean,reduced:boolean,assist:boolean) {
-  const {x,y}=u,c=config[u.role],r=c.radius,color=palette(u.side,assist)[1]
+  const {x,y}=u,c=config[u.role],r=u.owner ? .24 : .42+(c.radius-.5)*.24,color=palette(u.side,assist)[1]
   const dir=u.facing.x>=0?1:-1
   const won=b.result===u.side+'Win'
   const mood=won?'won':hit?'hurt':u.phase==='cast'?'cast':u.phase==='windup'?'aim':'idle'
@@ -154,11 +151,6 @@ function fighter(g:Context,u:Unit,b:Battle,hit:boolean,bars:boolean,reduced:bool
     if(c.mana) {
       g.fillStyle='#62c9ff'
       g.fillRect(x-w/2+.03,top+.19,(w-.06)*u.mana/c.mana.max,.07)
-      const gain=c.mana.perAttack
-      if(!c.mana.perSecond && gain>0 && c.mana.max<=gain*10) {
-        g.fillStyle=ink
-        for(let n=gain;n<c.mana.max;n+=gain) g.fillRect(x-w/2+.03+(w-.06)*n/c.mana.max-.02,top+.19,.04,.07)
-      }
     }
     if(u.shield) {g.fillStyle=gold;g.fillRect(x-w/2+.03,top+.19,(w-.06)*u.shield/(HP*c.shield!),.07)}
   }
@@ -166,11 +158,11 @@ function fighter(g:Context,u:Unit,b:Battle,hit:boolean,bars:boolean,reduced:bool
 
 function projectiles(g:Context,b:Battle,soft:boolean) {
   for(const m of b.meteors) {
-    const c=config[b.units[m.source-1].role].mana!.skill
+    const source=b.units[m.source-1], c=config[source.role].mana!.skill
     if(c.kind!=='meteor') continue
-    dot(g,m.x,m.y,m.radius,soft?'#ff702118':'#ff702136','#9c3112')
-    dot(g,m.x,m.y,m.radius*(m.due-b.step)/c.delay,'#ff8d1838','#fff4ae')
-    dot(g,m.x,m.y,.09,'#ffb529')
+    const {dark,main,light}=danger
+    dot(g,m.x,m.y,.65*(m.due-b.step)/c.delay,main+'45',light)
+    dot(g,m.x,m.y,.09,main,dark)
   }
   g.save()
   if(soft) g.globalAlpha=.6
@@ -218,20 +210,36 @@ function farewell(g:Context,b:Battle,e:BattleEvent,t:number,assist:boolean) {
 }
 
 export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collision:boolean,lines:boolean,
-                     reduced=false,assist=false,soft=false,numbers=true) {
-  const scale=g.canvas.width/view.width
+                     reduced=false,assist=false,soft=false,numbers=true,hover=-1) {
+  const factor=zoom
+  const scale=g.canvas.width/view.width*factor
+  const {left,top}=camera(factor)
   g.setTransform(1,0,0,1,0,0)
   g.clearRect(0,0,g.canvas.width,g.canvas.height)
-  g.setTransform(scale,0,0,scale,view.left*scale,view.top*scale)
+  g.setTransform(scale,0,0,scale,left*scale,top*scale)
   g.lineCap='round'
   ground(g,b)
+  grid(g,b.step,assist)
+  if(!b.step && hover>=0) {
+    const u=b.units.find(v=>b.hex.cell[v.id]===hover)
+    if(u) {
+      const c=config[u.role]
+      ranges(g,hover,c.range,c.reach??c.range)
+    }
+  }
+  // Keep the full warning on the ground until impact, below units and bars.
+  if(!b.result) for(const m of b.meteors) areaTiles(g,m,m.radius,true)
   g.save()
   if(soft) g.globalAlpha=.32
   for(const e of events) {
     const age=b.step-e.step
-    if(e.kind==='blast' && age<12) {
-      dot(g,e.x,e.y,e.value,'#ff971c44','#fffbda')
-      if(!soft && !reduced) sparks(g,e,age/12,e.value,'#ffd341')
+    if(e.kind==='blast' && age<15) {
+      const t=age/15
+      g.save()
+      g.globalAlpha=(soft?.45:1)*(1-t)**2
+      areaTiles(g,e,e.value)
+      if(!soft && !reduced) sparks(g,e,t,e.value+.65,'#ffd341')
+      g.restore()
     }
     if(e.kind==='evergreen' && age<14) {
       line(g,b.units[e.source-1],e,.075,'#40bc8e')
@@ -258,8 +266,8 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
   for(const u of live) {
     fighter(g,u,b,!soft && events.some(e=>e.kind==='hit' && e.target===u.id && b.step-e.step<6),bars,reduced,assist)
   }
-  projectiles(g,b,soft)
-  if(collision) for(const u of live) dot(g,u.x,u.y,config[u.role].radius,'transparent','#017391')
+  if(!b.result) projectiles(g,b,soft)
+  if(collision) for(const u of live) dot(g,u.x,u.y,blocker,'transparent','#017391')
   // Combine nearby hits per target. Keep heals and shield breaks distinct.
   const labels=new Map<string,{event:BattleEvent,total:number,heavy:boolean}>()
   for(const e of events) {
@@ -277,7 +285,7 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
     const prev=labels.get(key)
     labels.set(key,{event:e,total:(prev?.total??0)+e.value,heavy:heavy||!!prev?.heavy})
   }
-  g.setTransform(1,0,0,1,view.left*scale,view.top*scale)
+  g.setTransform(1,0,0,1,left*scale,top*scale)
   g.textAlign='center'
   g.lineWidth=.09*scale
   for(const u of live) if(u.evergreen?.length) {

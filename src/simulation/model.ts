@@ -1,3 +1,4 @@
+import { board, type Board } from './hex.ts'
 import type { Role, Starter } from '../content/catalog.ts'
 import type { Point } from './geometry.ts'
 import { HP, type Side, type Result } from './rules.ts'
@@ -21,6 +22,7 @@ export type Projectile = Point & {
 }
 export type Meteor = Point & {source:number, due:number, radius:number, damage:number}
 export type Battle = {
+  hex:Board
   shots:Projectile[], meteors:Meteor[],
   version:typeof version, step:number, seed:number, units:Unit[], result:Result|null,
   initial:Record<Side,number>, events:BattleEvent[]
@@ -38,7 +40,7 @@ export function begin(scene:Scene):Battle {
   const units=scene.roster.map((s,i)=>unit(i+1,s.side,s.role,s))
   const initial={left:0,right:0}
   for(const u of units) initial[u.side]+=u.hp
-  return {shots:[],meteors:[],step:0,seed:scene.seed,version,units,initial,result:null,events:[]}
+  return {hex:board(scene),shots:[],meteors:[],step:0,seed:scene.seed,version,units,initial,result:null,events:[]}
 }
 export function record(b:Battle,kind:EventKind,source:Unit,target?:Unit,value=0,p:Point=target??source) {
   b.events.push({step:b.step,kind,source:source.id,target:target?.id??0,value,x:p.x,y:p.y})

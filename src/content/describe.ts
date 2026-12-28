@@ -1,11 +1,16 @@
 import { t, type Key } from '../i18n/text.ts'
 import { HZ } from '../simulation/rules.ts'
-import type { Stats } from './types.ts'
+import type { Character, Stats } from './types.ts'
 
-export function describe(c: Stats): string {
+export function describe(c: Stats & {weapon?:Character['weapon']}): string {
   const s = c.mana?.skill
   if (s?.kind === 'power_arrow') return t(s.kind,{ damage:+(c.attack*s.multiplier).toFixed(2), percent:Math.round(s.currentHpRatio*100) })
-  if (s?.kind === 'meteor') return t(s.kind,{ damage:s.damage, radius:s.radius, delay:s.delay/HZ })
+  if (s?.kind === 'meteor') {
+    const blast=c.weapon?.kind==='shot'?c.weapon.blast:0
+    const basic=blast?t('fireballArea',{area:blast+1}):t('fireballSingle')
+    const coverage=s.radius?t('areaTiles',{tiles:1+3*s.radius*(s.radius+1)}):t('areaCenter')
+    return t(s.kind,{basic,damage:s.damage,area:s.radius+1,coverage,delay:s.delay/HZ})
+  }
   if (s?.kind === 'evergreen') return t(s.kind,{attack:c.attack, range:c.range, radius:s.range,
     amount:s.amount, ticks:s.ticks})
   if (s?.kind === 'summon') return t(s.kind,{ name:t(s.character as Key), limit:s.limit })

@@ -3,18 +3,14 @@ import { lineupFile,readFile,type Lineup } from '../debug/files.ts'
 import { t } from '../i18n/text.ts'
 import { describe } from '../content/describe.ts'
 import { starters } from '../content/catalog.ts'
-import { toField } from '../rendering/viewport.ts'
-import { config, teamLimit, field } from '../content/config.ts'
-import { type Scene, type Spawn } from '../simulation/model.ts'
-import { type Point, distance } from '../simulation/geometry.ts'
-import { adjust, relocate, fitScene } from '../debug/editor.ts'
-import { scenes, review, spotlights, legion, largeBattle, evergreenPair } from '../debug/scenes.ts'
+import { pickCell } from '../rendering/hex.ts'
+import { config,teamLimit } from '../content/config.ts'
+import { columns } from '../simulation/hex.ts'
+import { type Scene,type Spawn } from '../simulation/model.ts'
+import { adjust,relocate,fitScene } from '../debug/editor.ts'
+import { scenes as options } from '../debug/scenes.ts'
 
-const originalWidth=field.width
-const options={
-  largeBattle:largeBattle(),legion:legion(),evergreenPair,
-  ...spotlights,reviewA:review(6),reviewB:review(1),...scenes
-}
+const originalWidth=columns
 type Preset=keyof typeof options
 const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 
@@ -22,8 +18,8 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
   const preset=get<HTMLSelectElement>('scenario')
   const seed=get<HTMLInputElement>('seed')
   const setup=get<HTMLFieldSetElement>('setup')
-  let scene=structuredClone(options.reviewA)
-  let active:string|null='reviewA'
+  let scene=structuredClone(options.hexRoster)
+  let active:string|null='hexRoster'
   const saved=new Map<string,Lineup>()
   const name=get<HTMLInputElement>('lineupName')
   const status=get('lineupStatus')
@@ -55,7 +51,7 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
     update()
   }
   function snapshot():Lineup {
-    return {scene:structuredClone(scene),width:field.width,name:name.value.trim()||t('custom')+' '+(saved.size+1)}
+    return {scene:structuredClone(scene),width:columns,name:name.value.trim()||t('custom')+' '+(saved.size+1)}
   }
   function save(data:Lineup) {
     const next=fitScene(data.scene,data.width)
@@ -86,11 +82,7 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
     status.textContent=''
     seed.value=String(scene.seed)
     preset.value=active??'custom'
-    for(const id of ['reviewA','reviewB']) get(id).setAttribute('aria-pressed',String(id===active))
-    const hints:Partial<Record<Preset,'reviewHint'|'dashHint'|'sustainHint'|'axeHint'|'evergreenHint'|'largeHint'>>={
-      largeBattle:'largeHint',evergreenPair:'evergreenHint',reviewA:'reviewHint',reviewB:'reviewHint',backline:'dashHint',sustain:'sustainHint',axeDuel:'axeHint'
-    }
-    get('tip').textContent=t((active && hints[active as Preset])||'editHint')
+    get('tip').textContent=t('editHint')
     for(const side of ['left','right'] as const) {
       const container=get(side+'Team')
       const team=scene.roster.filter(p=>p.side===side)
@@ -132,27 +124,23 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
     }
     change(scene)
   }
-  function point(e:PointerEvent):Point {
-    return toField(canvas.getBoundingClientRect(),e.clientX,e.clientY)
-  }
+  const point=(e:PointerEvent)=>pickCell(canvas.getBoundingClientRect(),e.clientX,e.clientY)
   canvas.onpointerdown=e=>{
     if(setup.disabled || held || !e.isPrimary) return
-    const pos=point(e)
-    held=scene.roster.filter(p=>distance(pos,p)<=config[p.role].radius+.12)
-      .sort((a,b)=>distance(pos,a)-distance(pos,b))[0]
+    const tile=point(e)
+    held=scene.roster.find(p=>p.x===tile?.x&&p.y===tile.y)
     if(held) canvas.setPointerCapture(e.pointerId)
   }
-  canvas.onpointermove=e=>{
-    if(held && e.isPrimary && !setup.disabled && relocate(scene,held,point(e))) {
+  canvas.onpointerup=e=>{
+    const u=held,tile=point(e)
+    held=undefined
+    if(!setup.disabled && u && tile && relocate(scene,u,tile)) {
       active=null
-      preset.value='custom'
-      change(scene)
+      update()
     }
   }
-  canvas.onlostpointercapture=()=>{if(held){held=undefined;update()}}
+  canvas.onlostpointercapture=()=>{held=undefined}
   preset.onchange=()=>load(preset.value as Preset)
-  get('reviewA').onclick=()=>load('reviewA')
-  get('reviewB').onclick=()=>load('reviewB')
   get('newSeed').onclick=()=>{
     const n=crypto.getRandomValues(new Uint32Array(1))[0]
     scene.seed=n===scene.seed?(n+1)>>>0:n
@@ -162,7 +150,7 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
     if(seed.value && seed.validity.valid) scene.seed=seed.valueAsNumber
     update()
   }
-  load('largeBattle')
+  load('hexRoster')
   return (oldWidth:number)=>{
     // Rebuild named presets from their original points to avoid resize drift.
     const seedValue=scene.seed

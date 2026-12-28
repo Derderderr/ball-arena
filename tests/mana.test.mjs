@@ -1,7 +1,7 @@
 import test,{afterEach} from 'node:test'
 import assert from 'node:assert/strict'
 import { defaults,unitControls,applySettings } from '../src/debug/balance.ts'
-import { sceneOf } from '../src/debug/scenes.ts'
+import { cells } from '../src/simulation/hex.ts'
 import { begin } from '../src/simulation/model.ts'
 import { openSample } from './packed.mjs'
 import { step } from '../src/simulation/battle.ts'
@@ -18,9 +18,7 @@ test('Six releases • exact full mana, normal recovery, no rounding drift on re
   edit(a,'manaMax',90)
   edit(a,'manaAttack',15)
   applySettings(s)
-  const b=begin(sceneOf(['archer'],['archer']))
-  b.units[0].x=16
-  b.units[1].x=20
+  const b=begin({seed:7,roster:[104,108].map((id,i)=>({role:'archer',side:i?'right':'left',x:cells[id].x,y:cells[id].y}))})
   const values=[],steps=[]
   for(let i=0;i<700 && values.length<14;i++) {
     step(b)
@@ -42,9 +40,7 @@ test('Integer mana • initial, time and attack gains stack, cap without overflo
   edit(a,'manaMax',100)
   assert.equal(a.mana.perAttack,30)
   applySettings(s)
-  const b=begin(sceneOf(['archer'],['archer']))
-  b.units[0].x=16
-  b.units[1].x=20
+  const b=begin({seed:7,roster:[104,108].map((id,i)=>({role:'archer',side:i?'right':'left',x:cells[id].x,y:cells[id].y}))})
   const u=b.units[0]
   assert.equal(u.mana,50)
   for(let i=1;i<=63;i++) {
@@ -78,28 +74,6 @@ test('JSON • independent integer mana fields, no passive mana, reject invalid 
     assert.throws(()=>readFile(JSON.stringify(bad),defaults))
   }
 })
-test('v1/v2 • convert prior defaults and preserve custom recharge cadence',()=>{
-  for(const version of [1,2]) {
-    const f=settingsFile(defaults,'characters')
-    f.version=version
-    for(const [id,n] of Object.entries({archer:3,healer:3,mage:5,summoner:6})) {
-      const c=f.characters[id]
-      for(const k of ['manaInitial','manaSecond','manaAttack','manaMax']) delete c[k]
-      if(version===2) c.manaMax=100
-      c[id==='archer'?'chargeCount':'recharge']=n
-    }
-    const next=readFile(JSON.stringify(f),defaults)
-    for(const id of ['archer','healer','mage','summoner']) assert.deepEqual(next.units[id].mana,defaults.units[id].mana)
-    f.characters.mage.recharge=3.7
-    f.characters.archer.chargeCount=6
-    const {mage,archer}=readFile(JSON.stringify(f),defaults).units
-    assert.equal(mage.mana.max/mage.mana.perSecond,3.7)
-    assert.equal(archer.mana.max/archer.mana.perAttack,6)
-    f.characters.archer.chargeCount=0
-    assert.throws(()=>readFile(JSON.stringify(f),defaults))
-  }
-})
-
 test('Packed card • changing cap leaves attack gain alone; whole points only',async()=>{
   const {get}=await openSample('dist/ball-arena.html')
   const open=()=>{

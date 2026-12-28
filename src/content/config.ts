@@ -2,13 +2,10 @@ import { catalog, type Role } from './catalog.ts'
 import type { Character, Stats, Strike } from './types.ts'
 import { HZ } from '../simulation/rules.ts'
 
-export const version = { gameVersion:'a1', simulationVersion:6, contentVersion:3 } as const
-export const teamLimit=100
-export const field = { width:48, height:19.2, zone:19.2 }
-export const tuning = {
-  separationPasses:192,
-  abandonGap:3, softLimit:.82, avoidance:.16, searchRadius:2, retry:15, spellRecovery:18
-}
+export const version = { gameVersion:'a1', simulationVersion:8, contentVersion:5 } as const
+export const teamLimit=20
+export const field={width:48,height:19.2}
+export const tuning={searchRadius:2,retry:15,spellRecovery:18}
 
 function sweep(c: Stats, windup: number, active: number, arc: number, inner: number, thickness: number): Character {
   const weapon: Strike = { kind:'sweep', arc:arc*Math.PI/180, inner, outer:c.radius+c.range, thickness }
@@ -26,7 +23,7 @@ export const config: Record<Role,Character> = {
   shield_guard:{...catalog.shield_guard,reach:catalog.shield_guard.range,windup:22,active:12,
     weapon:{kind:'push',width:1,thickness:.08,reach:catalog.shield_guard.radius+catalog.shield_guard.range}},
   archer:shot(catalog.archer,14,14,.055),
-  mage:shot(catalog.mage,24,9,.14,1),
+  mage:shot(catalog.mage,24,9,.14,0),
   healer:bolt(catalog.healer),
   summoner:bolt(catalog.summoner)
 }

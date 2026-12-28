@@ -14,7 +14,7 @@ test('B27 • summon template, roster separation, exact mana rates', () => {
   const {summoned_swordsman:s,archer:a,summoner:c} = catalog
   assert.equal(starters.length,8)
   assert.equal(starters.includes(s.id),false)
-  assert.deepEqual([s.health,s.radius*2,s.attack,s.defense,s.rate,s.speed,s.range],[50,.5,5,1,1,2.5,.3])
+  assert.deepEqual([s.health,s.radius*2,s.attack,s.defense,s.rate,s.speed,s.range],[50,.5,5,1,1,2.5,1])
   assert.deepEqual([a.mana.max,a.mana.perSecond,a.mana.perAttack],[90,0,30])
   assert.deepEqual([c.mana.max,c.mana.perSecond,c.mana.perAttack],[120,20,0])
 })

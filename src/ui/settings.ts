@@ -1,7 +1,8 @@
 import { download,picker } from './files.ts'
 import { readFile,settingsFile,type Scope } from '../debug/files.ts'
 import { type Role } from '../content/catalog.ts'
-import { timing, field } from '../content/config.ts'
+import { columns,rowCount } from '../simulation/hex.ts'
+import { timing } from '../content/config.ts'
 import { describe } from '../content/describe.ts'
 import { roles,defaults,applySettings,arenaControls,unitControls,validNumber,validMana,prepare,type Control } from '../debug/balance.ts'
 import { t, type Key } from '../i18n/text.ts'
@@ -34,7 +35,7 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   let applied=structuredClone(defaults)
   let draft=structuredClone(defaults)
   const invalid=new Map<Key,Control>()
-  const size=()=>draft.arena.width+' × '+draft.arena.width*2/5
+  const size=()=>draft.arena.width+' × '+rowCount(draft.arena.width)
 
   function preview() {
     const arena=current==='arenaCard'
@@ -44,7 +45,7 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
       get('category').textContent=t('arenaSub')
       get('roleTitle').textContent=t('arenaName')
       get('summary').textContent=t('arenaText')
-      facts.push(t('mapSize',{size:size()}),t('modelScale',{percent:+(4800/a.width).toFixed(1)}),
+      facts.push(t('mapSize',{size:size()}),t('modelScale',{percent:+(2000/a.width).toFixed(1)}),
         t('stormLength',{time:Math.max(0,a.endAt-a.stormAt)}))
     } else {
       const c=draft.units[current]
@@ -78,7 +79,12 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
     get('statHeading').textContent=t(arena?'rulesHeading':'basicStats')
   }
 
-  function input(f:Control) {
+  function input(field:Control) {
+    // A ground area includes its center. Settings v4 stores the distance
+    // from that center, like the simulation, so only convert at the UI.
+    const f:Control=field.label==='spellRadius'||field.label==='shotBlast'
+      ? {...field,min:field.min+1,max:field.max+1,value:field.value+1,set:n=>field.set(n-1)}
+      : field
     const label=document.createElement('label')
     label.textContent=t(f.label)
     const control=document.createElement('input')
@@ -149,7 +155,7 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   }
   get('restoreAll').onclick=()=>{draft=structuredClone(defaults);show(current)}
   get('closeIn').onclick=()=>{
-    Object.assign(draft.units.great_axe_warrior,{range:.5,reach:1.5})
+    Object.assign(draft.units.great_axe_warrior,{range:1,reach:2})
     show(current)
   }
   get('exportConfig').onclick=()=>{
@@ -159,14 +165,13 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   get('importConfig').onclick=()=>get('configFile').click()
   picker('configFile',get('configStatus'),text=>{
     if(!dialog.open) return
-    let migrated=false
-    draft=readFile(text,draft,()=>{migrated=true})
+    draft=readFile(text,draft)
     show(current)
-    get('configStatus').textContent=t(migrated?'legacyMana':'loaded')
+    get('configStatus').textContent=t('loaded')
   })
   function apply() {
     if(get<HTMLButtonElement>('applyTune').disabled) return
-    const previous=field.width
+    const previous=columns
     applySettings(draft)
     try { restart(previous) }
     catch(e) {

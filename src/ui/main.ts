@@ -1,9 +1,11 @@
+import { pickCell } from '../rendering/hex.ts'
+import { Participation } from './hex.ts'
 import { unlock, silence, hear, playSound } from './sound.ts'
 import { t } from '../i18n/text.ts'
 import { teamLimit, version } from '../content/config.ts'
 import { settings } from './settings.ts'
 import { editor } from './editor.ts'
-import { review } from '../debug/scenes.ts'
+import { scenes } from '../debug/scenes.ts'
 import { Playback } from '../debug/playback.ts'
 import { begin, totals, type BattleEvent } from '../simulation/model.ts'
 import { step } from '../simulation/battle.ts'
@@ -23,17 +25,22 @@ for(const n of [.25,.5,1,2,4]) speed.add(new Option(t('multiplier',{speed:n}),St
 speed.value='1'
 el('version').textContent=t('sandbox',{version:version.contentVersion})
 
-let scene=review(6)
+let stats=new Participation()
+let scene=scenes.hexRoster
 let b=begin(scene), clock=new Playback()
 let recent:BattleEvent[]=[]
+let hover=-1, tail=0
 let running=false, last=0, frames=0, measured=0
 function collect() {
   hear(b)
+  stats.observe(b)
   recent=recent.filter(e=>b.step-e.step<24).concat(b.events)
   if(b.result) running=false
 }
 function render() {
-  draw(ctx,b,recent,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked)
+  // Let the last hit fade without advancing combat or mutating replay events.
+  const events=tail?recent.filter(e=>b.step+tail-e.step<24).map(e=>({...e,step:e.step-tail})):recent
+  draw(ctx,b,events,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked,hover)
   el('court').classList.toggle('storm', b.step>OVERTIME || (b.step===OVERTIME && !b.result))
   el('court').classList.toggle('still', reduced.checked || !running)
   document.querySelector('main')!.classList.toggle('assist',assist.checked)
@@ -53,12 +60,22 @@ function render() {
   const locked=running || b.step>0
   el<HTMLFieldSetElement>('setup').disabled=locked
   el('editNote').textContent=locked?t('editNote'):t('limit',{max:teamLimit})
+  stats.show(b)
   canvas.style.cursor=locked?'default':'grab'
 }
+canvas.onpointermove=e=>{
+  if(running||b.step) return
+  const id=pickCell(canvas.getBoundingClientRect(),e.clientX,e.clientY)?.id??-1
+  if(id!==hover) {hover=id;render()}
+}
+canvas.onpointerleave=()=>{if(hover!==-1){hover=-1;render()}}
 function reset() {
+  hover=-1
+  tail=0
   silence()
   running=false
   b=begin(scene)
+  stats=new Participation()
   recent=[]
   clock=new Playback()
   render()
@@ -79,6 +96,9 @@ function loop(now:number) {
     clock.advance(b,Math.max(0,now-last),Number(speed.value),collect)
     playSound()
     render()
+  } else if(b.result && tail<24) {
+    tail=Math.min(24,tail+Math.max(0,now-last)*HZ/1000)
+    render()
   }
   frames++
   if(now-measured>=600) {
@@ -90,7 +110,7 @@ function loop(now:number) {
   requestAnimationFrame(loop)
 }
 const openSettings=settings(()=>{
-  if(running) { running=false; silence(); render() }
+  if(running) {running=false;silence();render()}
 },width=>refit(width))
 const refit=editor(canvas,s=>{scene=s;reset()},role=>openSettings(role))
 requestAnimationFrame(loop)

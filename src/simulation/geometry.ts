@@ -8,7 +8,6 @@ export function snap(n:number) {
   if(Math.abs(scaled-lower-.5)<1e-8) return (lower+(lower&1))/60000
   return Math.round(scaled)/60000
 }
-export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi,n))
 export const add = (p: Point, v: Point, s = 1): Point => ({x:p.x+v.x*s,y:p.y+v.y*s})
 export const sub = (p: Point, q: Point): Point => ({x:p.x-q.x,y:p.y-q.y})
 export const dot = (p: Point, q: Point) => p.x*q.x+p.y*q.y
@@ -31,12 +30,6 @@ export function rotate(v: Point, radians: number): Point {
   return {x:v.x*c-v.y*s, y:v.x*s+v.y*c}
 }
 
-export function segmentDistance(p: Point, a: Point, b: Point) {
-  const v = sub(b,a)
-  const f = dot(v,v) ? clamp(dot(sub(p,a),v)/dot(v,v),0,1) : 0
-  return distance(p, add(a,v,f))
-}
-
 // Earliest contact of two translating circles, represented in relative space.
 // Return time within this step, not the nearest target at the end of the step.
 export function contact(delta: Point, motion: Point, radius: number): number | null {
@@ -56,24 +49,4 @@ export function intercept(delta: Point, velocity: Point, speed: number) {
   if (disc < 0) return delta
   const denom = -b+Math.sqrt(disc)
   return denom>0 ? add(delta,velocity,c/denom) : delta
-}
-
-// Bound how far either endpoint can move in half an interval. Recursively
-// refine only intervals which could reach the target. The blade and the body
-// are evaluated at the same instant, even for a fast crossing between ticks.
-export function sweptHit(
-  blade: (fraction: number) => Segment, start: Point, motion: Point,
-  radius: number, bladeTravel: number
-): boolean {
-  const relativeSpeed = length(motion) + bladeTravel
-  function check(mid: number, half: number): boolean {
-    const {a,b,radius: thickness} = blade(mid)
-    const clearance = segmentDistance(add(start,motion,mid),a,b) - thickness - radius
-    if (clearance<=0) return true
-    if (clearance>half*relativeSpeed) return false
-    if (half*relativeSpeed<1/60000) return true
-    const next = half/2
-    return check(mid-next,next) || check(mid+next,next)
-  }
-  return check(.5,.5)
 }

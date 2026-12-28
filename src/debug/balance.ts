@@ -1,12 +1,13 @@
-import { config, field, timing } from '../content/config.ts'
+import { config, timing } from '../content/config.ts'
 import type { Character } from '../content/types.ts'
 import type { Role } from '../content/catalog.ts'
+import { resize } from '../simulation/hex.ts'
 import { HZ, setClock } from '../simulation/rules.ts'
 import type { Key } from '../i18n/text.ts'
 
 export const roles=Object.keys(config) as Role[]
 export const defaults={
-  arena:{width:48,stormAt:30,endAt:60,stormBase:2,stormGrowth:.4},
+  arena:{width:20,stormAt:30,endAt:60,stormBase:2,stormGrowth:.4},
   units:structuredClone(config)
 }
 export type Settings=typeof defaults
@@ -17,7 +18,7 @@ export type Control={
 export function arenaControls(s:Settings):Control[] {
   const a=s.arena
   return [
-    {label:'arenaWidth',value:a.width,min:30,max:96,step:1,set:n=>a.width=n},
+    {label:'arenaWidth',value:a.width,min:20,max:40,step:10,set:n=>a.width=n},
     {label:'stormAt',value:a.stormAt,min:1,max:299,step:1,set:n=>a.stormAt=n},
     {label:'endAt',value:a.endAt,min:2,max:300,step:1,set:n=>a.endAt=n},
     {label:'stormBase',value:a.stormBase,min:0,max:100,step:.1,set:n=>a.stormBase=n},
@@ -36,20 +37,20 @@ export function unitControls(c:Character):Control[] {
   add('statDefense',c.defense,0,500,.01,n=>c.defense=n)
   add('statSpeed',c.speed,.01,15,.01,n=>c.speed=n)
   add('statRate',c.rate,.01,50,.01,n=>c.rate=n)
-  add('statRange',c.range,.01,30,.01,n=>{
+  add('statRange',c.range,1,30,1,n=>{
     if(s?.kind==='evergreen') s.range=+(s.range/c.range*n).toFixed(6)
     c.range=n
   })
   add('statSize',2*c.radius,.4,1.8,.05,n=>c.radius=n/2)
-  if(c.reach!==undefined) add('statReach',c.reach,.01,30,.01,n=>c.reach=n)
+  if(c.reach!==undefined) add('statReach',c.reach,1,30,1,n=>c.reach=n)
   if(c.shield!==undefined) add('statShield',c.shield,0,5000,1,n=>c.shield=n)
   if(w.kind==='sweep') add('statArc',w.arc*180/Math.PI,10,360,1,n=>w.arc=n*Math.PI/180)
   if(w.kind==='push') add('statWidth',w.width,.2,6,.05,n=>w.width=n)
   if(w.kind==='shot') {
     add('shotSpeed',w.speed,1,60,.5,n=>w.speed=n)
-    if(w.blast) add('shotBlast',w.blast,.1,10,.1,n=>w.blast=n)
+    if(w.blast!==undefined) add('shotBlast',w.blast,0,10,1,n=>w.blast=n)
   }
-  if(c.dash!==undefined) add('statDash',c.dash,0,96,.5,n=>c.dash=n)
+  if(c.dash!==undefined) add('statDash',c.dash,0,30,1,n=>c.dash=n)
   const crit=c.critical
   if(crit) {
     add('critChance',crit.chance*100,0,100,1,n=>crit.chance=n/100)
@@ -67,13 +68,13 @@ export function unitControls(c:Character):Control[] {
     add('arrowLife',s.currentHpRatio*100,0,100,1,n=>s.currentHpRatio=n/100)
   }
   if(s?.kind==='evergreen') {
-    add('healScale',s.range/c.range,.5,10,.5,n=>s.range=n*c.range)
+    add('healScale',s.range/c.range,1,10,1,n=>s.range=n*c.range)
     add('healTick',s.amount,1,500,1,n=>s.amount=n)
     add('healTicks',s.ticks,1,30,1,n=>s.ticks=n)
   }
   if(s?.kind==='meteor') {
     add('spellHit',s.damage,1,2000,1,n=>s.damage=n)
-    add('spellRadius',s.radius,.1,20,.1,n=>s.radius=n)
+    add('spellRadius',s.radius,0,20,1,n=>s.radius=n)
     add('spellDelay',s.delay/HZ,.1,10,.1,n=>s.delay=Math.round(n*HZ))
   }
   if(s?.kind==='summon') add('summonCap',s.limit,1,5,1,n=>s.limit=n)
@@ -117,7 +118,6 @@ export function applySettings(s:Settings) {
   const {arena,units}=structuredClone(s)
   for(const r of roles) prepare(r,units[r])
   Object.assign(config,units)
-  field.width=arena.width
-  field.height=field.zone=arena.width*2/5
+  resize(arena.width)
   setClock(arena.stormAt,arena.endAt,arena.stormBase,arena.stormGrowth)
 }

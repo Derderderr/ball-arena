@@ -1,7 +1,8 @@
 import { config, field } from '../content/config.ts'
+import { blocker, cells, nearest, steps } from './hex.ts'
 import { HP, HZ } from './rules.ts'
 import { type Battle, type Unit, type Effects, type Projectile, record } from './model.ts'
-import { type Point, sub, add, length, direction, distance, contact, intercept, snap } from './geometry.ts'
+import { type Point, sub, add, length, direction, contact, intercept, snap } from './geometry.ts'
 
 export function fire(b:Battle,u:Unit,target:Unit,special=false) {
   const c=config[u.role], w=c.weapon
@@ -19,11 +20,10 @@ export function fire(b:Battle,u:Unit,target:Unit,special=false) {
     blast:w.blast??0})
 }
 
-function area(source:Unit,p:Point,radius:number,damage:number,live:Unit[],effects:Effects,f:number) {
-  for(const target of live) if(target.side!==source.side) {
-    const at=add(target.previous,sub(target,target.previous),f)
-    if(distance(at,p)<=radius+config[target.role].radius+1e-10) effects.hits.push({source,target,raw:damage})
-  }
+function area(b:Battle,source:Unit,p:Point,radius:number,damage:number,live:Unit[],effects:Effects) {
+  const center=nearest(p)
+  for(const target of live) if(target.side!==source.side && steps(center,b.hex.cell[target.id])<=radius)
+    effects.hits.push({source,target,raw:damage})
 }
 
 function fly(b:Battle,s:Projectile,live:Unit[],effects:Effects) {
@@ -34,18 +34,18 @@ function fly(b:Battle,s:Projectile,live:Unit[],effects:Effects) {
   for(const v of live) {
     if(v.side===source.side) continue
     const dv=sub(v,v.previous)
-    const time=contact(sub(s,v.previous),sub(s.velocity,dv),s.radius+config[v.role].radius)
+    const time=contact(sub(s,v.previous),sub(s.velocity,dv),s.radius+blocker)
     if(time===null || time>end) continue
     const d=sub(add(v.previous,dv,time),s)
     const offset=Math.abs(d.x*s.velocity.y-d.y*s.velocity.x)
     contacts.push({v,t:time,offset})
   }
   contacts.sort((a,b)=>a.t-b.t || a.offset-b.offset || a.v.id-b.v.id)
-  for(const {v,t} of contacts) {
+  for(const {v} of contacts) {
     if(s.blast) {
-      const p=add(s,s.velocity,t)
+      const p=cells[b.hex.cell[v.id]]
       record(b,'blast',source,v,s.blast,p)
-      area(source,p,s.blast,s.damage,live,effects,t)
+      area(b,source,p,s.blast,s.damage,live,effects)
       return false
     }
     // Use the actual interceptor's HP before this step's simultaneous settlement.
@@ -58,7 +58,7 @@ function fly(b:Battle,s:Projectile,live:Unit[],effects:Effects) {
   s.remaining=snap(s.remaining-speed)
   if(s.remaining<=0 && s.blast) {
     record(b,'blast',source,undefined,s.blast,s)
-    area(source,s,s.blast,s.damage,live,effects,end)
+    area(b,source,s,s.blast,s.damage,live,effects)
     return false
   }
   if(s.remaining<=0 || s.x<0 || s.x>field.width || s.y<0 || s.y>field.height) {
@@ -74,7 +74,7 @@ export function advanceShots(b:Battle,live:Unit[],effects:Effects) {
     if(m.due>b.step) return true
     const source=b.units[m.source-1]
     record(b,'blast',source,undefined,m.radius,m)
-    area(source,m,m.radius,m.damage,live,effects,1)
+    area(b,source,m,m.radius,m.damage,live,effects)
     return false
   })
 }

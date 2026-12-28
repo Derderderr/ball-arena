@@ -10,7 +10,7 @@ import { begin } from '../src/simulation/model.ts'
 import { step } from '../src/simulation/battle.ts'
 import { blade } from '../src/simulation/melee.ts'
 import { OVERTIME } from '../src/simulation/rules.ts'
-import { review,scenes,spotlights } from '../src/debug/scenes.ts'
+import { scenes } from '../src/debug/scenes.ts'
 
 test('Every role keeps its team accent through all six expressions, even without bars',()=>{
   for(const role of Object.keys(catalog)) for(const assist of [false,true]) for(const side of ['left','right']) {
@@ -62,10 +62,10 @@ function recorder() {
 }
 
 test('Display toggles preserve the entire battle, including storm, summons and death',()=>{
-  for(const scene of [scenes.crowd,spotlights.sustain]) {
+  for(const scene of [scenes.hexRoster,scenes.sustain]) {
     const b=begin(scene),control=begin(scene)
     let recent=[]
-    if(scene===spotlights.sustain) assert.equal(b.units.length,4)
+    if(scene===scenes.sustain) assert.equal(b.units.length,4)
     while(!b.result) {
       step(b);step(control)
       recent=recent.filter(e=>b.step-e.step<24).concat(b.events)
@@ -77,14 +77,14 @@ test('Display toggles preserve the entire battle, including storm, summons and d
         assert.deepEqual(b,control,'step '+b.step)
       }
     }
-    if(scene===spotlights.sustain) assert.ok(b.step>OVERTIME)
+    if(scene===scenes.sustain) assert.ok(b.step>OVERTIME)
   }
 })
 
-test('Drawn melee segments follow blade coordinates and meteor rings keep the locked radius',()=>{
+test('Drawn melee segments follow blade coordinates and meteor markers stay on the locked tile',()=>{
   let rings=0
   const roles=new Set()
-  for(const scene of [scenes.crowd,review(6)]) {
+  for(const scene of [scenes.hexRoster,scenes.hexGuard]) {
     const b=begin(scene)
     while(!b.result) {
       step(b)
@@ -99,7 +99,7 @@ test('Drawn melee segments follow blade coordinates and meteor rings keep the lo
         roles.add(u.role)
       }
       for(const m of b.meteors) {
-        assert.ok(g.log.some(([op,x,y,r])=>op==='arc' && x===m.x && y===m.y && r===m.radius))
+        assert.ok(g.log.some(([op,x,y,r])=>op==='arc' && x===m.x && y===m.y && r===.09))
         rings++
       }
     }
@@ -109,7 +109,7 @@ test('Drawn melee segments follow blade coordinates and meteor rings keep the lo
 })
 
 test('Floating damage and healing are independent of attack effects, stacks and warnings',()=>{
-  const b=begin(review(6))
+  const b=begin(scenes.hexGuard)
   while(!b.meteors.length && !b.result) step(b)
   const m=b.meteors[0]
   assert.ok(m)
@@ -123,6 +123,37 @@ test('Floating damage and healing are independent of attack effects, stacks and 
     assert.equal(texts.includes('−12'),numbers)
     assert.equal(texts.includes('+12'),numbers)
     assert.ok(texts.includes('✚2'))
-    assert.ok(g.log.some(([op,x,y,r])=>op==='arc' && x===m.x && y===m.y && r===m.radius))
+    assert.ok(g.log.some(([op,x,y,r])=>op==='arc' && x===m.x && y===m.y && r===.09))
+  }
+})
+
+test('Archer mana is a continuous fraction even between attack gains',()=>{
+  const b=begin(scenes.hexRoster)
+  b.units=b.units.filter(u=>u.role==='archer').slice(0,1)
+  const u=b.units[0],g=recorder(),bars=[]
+  g.fillRect=(x,y,w,h)=>{if(h===.07) bars.push([w,g.fillStyle])}
+  for(const mana of [15,90]) {
+    u.mana=mana
+    draw(g,b,[],true,false,false)
+  }
+  assert.deepEqual(bars.map(b=>b[1]),['#62c9ff','#62c9ff'])
+  assert.ok(Math.abs(bars[0][0]*6-bars[1][0])<1e-9)
+})
+
+test('Both teams use red meteor warnings and fading impacts in both palette modes',()=>{
+  const b=begin(scenes.hexRoster)
+  b.step=300
+  for(const u of b.units.filter(u=>u.role==='mage')) for(const assist of [false,true]) {
+    const g=recorder(),trace=[],main='#ff424b'
+    g.fill=()=>{if(g.fillStyle===main+'87'||g.fillStyle===main+'32') trace.push([g.fillStyle,g.globalAlpha])}
+    const m={source:u.id,x:u.x,y:u.y,radius:1,due:301}
+    b.meteors=[m]
+    draw(g,b,[],false,false,false,false,assist,true)
+    b.meteors=[]
+    for(const age of [0,7,14,15]) {
+      draw(g,b,[{...m,kind:'blast',value:1,step:b.step-age}],false,false,false,false,assist)
+    }
+    assert.deepEqual(trace.map(v=>v[0]),[main+'32',main+'87',main+'87',main+'87'])
+    assert.ok(trace[1][1]===1 && trace[2][1]<1 && trace[2][1]>trace[3][1] && trace[3][1]>0)
   }
 })

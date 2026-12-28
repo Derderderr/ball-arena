@@ -1,12 +1,11 @@
 import { config, timing, tuning } from '../content/config.ts'
 import { direction } from './geometry.ts'
 import { type Battle, type Effects, type Unit, record } from './model.ts'
-import { inReach, move } from './movement.ts'
-import { swing } from './melee.ts'
 import { advanceShots, fire } from './projectiles.ts'
 import { critical, cast, dash } from './skills.ts'
 import { restore,tickEvergreen } from './support.ts'
 import { HZ,HP } from './rules.ts'
+import { hexReach, hexSwing, moveHex, cells } from './hex.ts'
 import { resolve } from './resolve.ts'
 
 // Carry elapsed recharge ticks only. A full bar cannot bank extra mana.
@@ -19,14 +18,15 @@ function act(b:Battle,u:Unit,live:Unit[],effects:Effects) {
   const c=config[u.role], clock=timing(c)
   const target=b.units[u.target-1]
   if(u.phase==='idle') {
+    if(b.hex.travel[u.id]) return
     if(cast(b,u,live,effects)) return
-    if(!target?.hp || !inReach(u,target)) return
+    if(!target?.hp || !(hexReach(b.hex,u,target))) return
     u.phase='windup'
     u.age=0
     record(b,'start',u,target)
   }
   if(u.phase==='windup') {
-    if(u!==target) u.facing=direction(u,target)
+    if(u!==target) u.facing=direction(u,cells[b.hex.cell[target.id]])
     if(u.age<clock.windup) {
       u.age++
       return
@@ -38,12 +38,12 @@ function act(b:Battle,u:Unit,live:Unit[],effects:Effects) {
     if(c.mana?.perAttack) gainMana(u,c.mana.max,c.mana.perAttack)
     record(b,'attack',u,target,u.crit?2:1)
     if(c.healingAttack && u.side===target.side) {
-      if(inReach(u,target)) restore(b,effects,u,target,c.attack)
+      if(hexReach(b.hex,u,target)) restore(b,effects,u,target,c.attack)
       else record(b,'miss',u,target)
     } else if(c.weapon.kind==='shot') fire(b,u,target)
   }
   if(u.phase==='active') {
-    swing(u,live,effects)
+    hexSwing(b.hex,u,live,effects)
     if(++u.age===clock.active) {
       if(c.weapon.kind!=='shot' && !u.hits.length) record(b,'miss',u)
       u.lastStrike=b.step
@@ -88,7 +88,7 @@ export function step(b:Battle) {
   }
   if(b.step===1) for(const u of live) dash(b,u,live)
   tickEvergreen(b,live,effects)
-  move(live)
+  moveHex(b,b.hex,live)
   advanceShots(b,live,effects)
   for(const u of live) act(b,u,live,effects)
   resolve(b,live,effects)

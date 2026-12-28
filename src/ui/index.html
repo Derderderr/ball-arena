@@ -22,7 +22,6 @@
   <div class="presets">
     <button id="tune" aria-haspopup="dialog">{{tune}}</button>
     <select id="scenario" aria-label="{{preset}}"></select>
-    <div class="switch reviewButtons"><button id="reviewA">{{reviewA}}</button><button id="reviewB">{{reviewB}}</button></div>
     <span id="tip"></span>
     <div class="switch audioControls">
       <label><input id="mute" type="checkbox">{{mute}}</label>
@@ -67,6 +66,7 @@
     <label><input id="collision" type="checkbox">{{collision}}</label>
     <label><input id="lines" type="checkbox">{{lines}}</label>
   </nav>
+  <div id="hexStats"></div>
   <fieldset id="setup">
     <div class="row">
       <h2>{{edit}}</h2><small id="editNote"></small><div class="grow"></div>

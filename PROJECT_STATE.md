@@ -2,21 +2,20 @@
 
 ## 摘要区
 
-2026-12-27 · Session 009 后文档整理 · [协作规则](AGENTS.md) · [决策](DECISIONS.md)
+2026-12-28 · Session 010 · [协作规则](AGENTS.md) · [决策](DECISIONS.md)
 
-**当前焦点**　A1 单场沙盒已评审。[运行方式](README.md) · [沙盒操作](design-log/007-battle-sample.md)。本地每方 0–100 名开场角色，正式预测上限 20，召唤物另计。参赛席位与角色数量独立。
+**当前焦点**　A1.7 已完成。下一步规划 A2 本地八场预测。[运行](README.md) · [沙盒](design-log/007-battle-sample.md) · [验证](tests/reports/A1.md)
 
-**已完成**　A1.1–A1.6，包括八职业、独立召唤剑士、编辑器与 JSON、天空庭院、音效和跳字。用户认可辨识度和原速，无预测奖励仍愿再看。[A1 报告](tests/reports/A1.md)记录 S009 的 81 项自动测试和 Chrome 预览。本次只整理文档。
+**已完成**　仅保留六边形，默认 20 × 10，八职业及召唤、阵容与参数编辑、设置 v4 和阵容 v2。每方开场最多 20 名，召唤另计。旧格式不转换。用户已认可修正版（模拟 8、内容 5）。同格争夺保留抽签，已修正盾卫折返和接敌判断，蓝条连续显示，法师普攻单体、陨石范围 2。双方伤害区域统一红色，施法者和阵营特效留待后续。流派设计原则见[肉鸽稿](design-log/006-roguelike-heroes.md) §3。
 
-**下一步**　讨论 A2 本地八场的范围。离线双击、原生 JSON 选档、真实手机触控、极端负载、连续八场疲劳及[音乐试听](design-log/005-art-audio.md)仍待核实。后续 A3、A4 和 B 见[架构 §8、§10](design-log/003-architecture.md)。
+**下一步**　规划八场预测与结算流程，关注满场近战等待、镜像平局和刺客单挑优势对预测的影响。离线双击、原生选档、真机触控、极端负载、连续八场疲劳及[音乐试听](design-log/005-art-audio.md)待核实。
 
-### 会话入口 · Session 010 开场提示词
+### 会话入口 · Session 011 开场提示词
 
 ```text
-现在开始 ball-arena Session 010，用中文协作。先读 AGENTS.md，沿用「长期协作与沟通」和「后续 Session 提示词交接」，按任务加载上下文。
-A1 已评审。核对 A1 报告和遗留项，不重复无关测试。若换工作树，确认有 src/rendering/audio.ts 和 Floating numbers。
-本次只规划 A2。按「八场、预测与机器人」和「点数与结算」查阅，先列已定规则，再讨论模块、实现顺序、验收和未决问题。重点验证观察、预测和排名能否支撑连续八场。
-开发仅授权 A1 和 TypeScript 5.8.3。未经明确批准不实现 A2，不扩展依赖、回放、联机或肉鸽，不改平衡，不提交或推送。展示范围与验收清单，征求确认，按 AGENTS.md 收尾。
+现在开始 ball-arena Session 011，用中文协作。控制上下文和额度消耗，保持独立专业判断。先读 AGENTS.md 和项目状态摘要，核对 Git，保留未提交修改。
+A1.7 六边形整合已完成。按「八场、预测与机器人」「点数与结算」查阅，先列已定规则，再规划 A2 的模块、顺序、验收与未决问题。
+本次先讨论范围。未经确认不实现 A2、不改平衡、不恢复旧版，不扩展联机或肉鸽。重点判断连续八场的可读性、预测价值和排名变化。给出范围与验收清单后征求确认，更新交接，不提交或推送。
 ```
 
 ## 按任务查阅
@@ -27,7 +26,7 @@ A1 已评审。核对 A1 报告和遗留项，不重复无关测试。若换工�
 |---|---|---|
 | 授权、打包、版本 | [003 架构](design-log/003-architecture.md) §1、5、9–10，[运行](README.md) | build、offline |
 | 角色、技能、蓝量 | [MVP](design-log/characters/mvp/README.md)、[002 战斗](design-log/002-combat-system.md) §3、003 §2 | B15–17、catalog、combat、mana |
-| 索敌、攻速、碰撞 | 002 §2–3、003 §3–4 | geometry、melee、arena、workshop |
+| 索敌、攻速、碰撞 | 002 §2–3、003 §3–4 | geometry、melee、arena、workshop、hex |
 | 治疗、召唤、护盾、灾害 | MVP 支援、002 §3–4 | G06–08、G17–21、healer、skills、rules |
 | 编辑器、JSON | [007 沙盒](design-log/007-battle-sample.md) §2–3 | balance、workshop、mana |
 | 观赛、音效、实机 | [005 视听](design-log/005-art-audio.md)、[A1 报告](tests/reports/A1.md) | audio、rendering、offline |

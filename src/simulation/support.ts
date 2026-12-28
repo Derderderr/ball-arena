@@ -2,20 +2,16 @@ import { config } from '../content/config.ts'
 import type { Battle, Effects, Unit } from './model.ts'
 import { record } from './model.ts'
 import { HP, HZ } from './rules.ts'
-import { distance } from './geometry.ts'
-
-// Basic attacks measure the distance between edges. Healing spells use
-// center distance.
-export function healingTarget(u:Unit,live:Unit[],range:number,basic=false) {
-  const c=config[u.role]
+// Healing ranks wounded allies by remaining HP, then tile distance.
+export function healingTarget(u:Unit,live:Unit[],range:number,measure:(a:Unit,b:Unit)=>number) {
   let best:Unit|undefined, lowest=Infinity, nearest=Infinity
   for(const v of live) {
     if(v.side!==u.side || !v.hp) continue
     const target=config[v.role]
     const fraction=v.hp/(target.health*HP)
     if(fraction>=1) continue
-    const d=distance(u,v)
-    if(d>range+(basic?c.radius+target.radius+1/60000:0)) continue
+    const d=measure(u,v)
+    if(d>range) continue
     const priority=v.hp
     if(priority<lowest || (priority===lowest && (d<nearest || (d===nearest && v.id<best!.id)))) {
       best=v

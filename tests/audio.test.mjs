@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Mixer, cue, waveform } from '../src/rendering/audio.ts'
 import { begin } from '../src/simulation/model.ts'
 import { step } from '../src/simulation/battle.ts'
-import { largeBattle } from '../src/debug/scenes.ts'
+import { scenes } from '../src/debug/scenes.ts'
 import { openSample } from './packed.mjs'
 
 class Context {
@@ -32,7 +32,7 @@ class Context {
 }
 
 test('Only confirmed hits play impacts and patches fade to silence',()=>{
-  const b=begin(largeBattle())
+  const b=begin(scenes.hexRoster)
   for(const kind of ['start','cancel','miss','attack','blocked','regen'])
     assert.equal(cue(b,{kind}),undefined)
   const names=new Set(b.units.map(u=>cue(b,{kind:'hit',source:u.id})))
@@ -48,7 +48,7 @@ test('Only confirmed hits play impacts and patches fade to silence',()=>{
 
 test('Crowd merges across steps, caps voices, reserves alerts and clears cooldowns',()=>{
   const ctx=new Context(), mix=new Mixer(ctx)
-  const b=begin(largeBattle())
+  const b=begin(scenes.hexRoster)
   b.events=['dash','dash','death','heal','summon','break'].map(kind=>({kind,x:1}))
   mix.collect(b)
   mix.collect(b)
@@ -70,9 +70,9 @@ test('Crowd merges across steps, caps voices, reserves alerts and clears cooldow
   assert.deepEqual(ctx.gains.map(g=>g.value),[.7,0,.8,.25])
 })
 
-test('Seed 7 • sound on and off match every step through Grand melee',()=>{
+test('Seed 7 • sound on and off match every step through All classes',()=>{
   const ctx=new Context(), mix=new Mixer(ctx)
-  const a=begin(largeBattle()), b=begin(largeBattle())
+  const a=begin(scenes.hexRoster), b=begin(scenes.hexRoster)
   while(!a.result){
     step(a)
     step(b)
@@ -81,8 +81,8 @@ test('Seed 7 • sound on and off match every step through Grand melee',()=>{
     mix.flush()
     assert.deepEqual(a,b)
   }
-  assert.equal(b.step,2227)
-  assert.equal(b.result,'rightWin')
+  assert.equal(b.step,2238)
+  assert.equal(b.result,'leftWin')
   assert.ok(ctx.started.length>100)
 })
 
@@ -128,7 +128,7 @@ test('Packed controls • denied audio initialization leaves battle playable',as
 
 test('Simultaneous attacks on opposite sides stay centered even when iteration order changes',()=>{
   const ctx=new Context(), mix=new Mixer(ctx)
-  const b=begin(largeBattle())
+  const b=begin(scenes.hexRoster)
   for(const xs of [[1,47],[47,1]]) {
     b.events=xs.map(x=>({kind:'dash',x}))
     mix.collect(b)
@@ -140,7 +140,7 @@ test('Simultaneous attacks on opposite sides stay centered even when iteration o
 })
 
 test('A full crowd of ordinary impacts cannot mask a new meteor warning',()=>{
-  const ctx=new Context(), mix=new Mixer(ctx), b=begin(largeBattle())
+  const ctx=new Context(), mix=new Mixer(ctx), b=begin(scenes.hexRoster)
   b.events=b.units.map(u=>({kind:'hit',source:u.id,x:12}))
   mix.collect(b)
   mix.flush()
@@ -157,7 +157,7 @@ test('A full crowd of ordinary impacts cannot mask a new meteor warning',()=>{
 })
 
 test('Overtime ducks combat, respects volume changes, and clears automation on reset',()=>{
-  const ctx=new Context(), mix=new Mixer(ctx), b=begin(largeBattle())
+  const ctx=new Context(), mix=new Mixer(ctx), b=begin(scenes.hexRoster)
   const battle=ctx.gains[1]
   mix.levels(70,80,65,90,true)
   b.events=[{kind:'overtime',x:0}]
