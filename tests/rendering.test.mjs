@@ -157,3 +157,21 @@ test('Both teams use red meteor warnings and fading impacts in both palette mode
     assert.ok(trace[1][1]===1 && trace[2][1]<1 && trace[2][1]>trace[3][1] && trace[3][1]>0)
   }
 })
+
+test('Grid contrast • stronger tile boundaries survive combat without changing the board',()=>{
+  const b=begin(scenes.hexRoster)
+  for(let i=0;i<90;i++) step(b)
+  const before=structuredClone(b)
+  function firstBoundary(clear) {
+    const ctx=recorder()
+    let grid
+    ctx.stroke=()=>{grid??={alpha:ctx.globalAlpha,width:ctx.lineWidth,color:ctx.strokeStyle}}
+    draw(ctx,b,[],false,false,false,false,false,false,false,-1,[],clear)
+    return grid
+  }
+  const normal=firstBoundary(false),strong=firstBoundary(true)
+  assert.ok(strong.alpha>normal.alpha && strong.width>normal.width)
+  assert.notEqual(strong.color,normal.color)
+  assert.deepEqual(firstBoundary(false),normal)
+  assert.deepEqual(b,before)
+})

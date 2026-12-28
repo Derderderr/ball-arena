@@ -1,6 +1,6 @@
 # ball-arena
 
-观察阵容与站位，判断左方胜、右方胜或平局，再看自动战斗如何展开。当前可玩的是 **A1 本地单场沙盒**。八场预测、点数和联机尚未实现。
+观察阵容与站位，判断左方胜、右方胜或平局，再看自动战斗如何展开。当前提供 **A2 本地八场预测** 和 **A1 单场沙盒**。局内点数仅用于本局排名。尚未接入联机。
 
 ## 运行
 
@@ -11,9 +11,12 @@ npm ci
 npm run build
 ```
 
-打开 `dist/ball-arena.html`，或运行 `npm run preview`。构建只需 TypeScript 开发依赖，HTML 内嵌资源。先试 Backline dive，看刺客能否越过前排，再拖动站位、重开对比。详见[沙盒操作](design-log/007-battle-sample.md)。
+双击 `dist/ball-arena.html`，也可运行 `npm run preview`。构建只用 TypeScript 开发依赖，HTML 内嵌资源。
 
-默认加载 All classes（8v8）。开战前拖动换位，悬停查看起手范围和近战触及上限。Seed 影响争格与刺客暴击。设置 v4、阵容 v2 只读写当前格式。详见[战斗规则](design-log/002-combat-system.md)和[验收报告](tests/reports/A1.md)。
+- **首页**　首页的演示战斗独立运行，无需联网。点 Edit 可换昵称和头像。浏览器允许本地存储时记住昵称、头像和教学完成状态。点 How to play 可体验一场不计分的 2v2，顶部按步骤操作。Exit tutorial 返回首页，完成后可用 Replay tutorial 重看。
+- **八场预测**　点 Start match 后与七名机器人开始新局。前 10 秒公开意向，后 10 秒隐藏。预测区显示距锁定的总时间，锁定后倒数至开战。选 Left wins、Draw 或 Right wins，再拖动 0–100% 滑块或点 25%、50%、ALL IN。悬停滑块下的比例与金额可查命中净收益。截止自动锁定，空白、无效或 Skip 都不扣款。揭晓 3 秒，开战扣款，播放结束结算。第八场结算后可展开个人明细或点 Play again。
+- **观赛**　桌面与横屏按可用宽高等比适配战场。点职业头像查类型，点单位或伤害榜查实例。点双方职业头像之间的 Damage 打开全场伤害榜。拖标题移动，拖右下角调整大小，点 × 关闭。满条代表全场单人最高累计伤害。悬停或聚焦技能图标可查说明。滚轮或双指缩放，拖动平移，点战场右下角的 Show full map 图标恢复完整背景。全景时向下滚动可继续浏览页面。右上角齿轮内有 Mute、Audio 和 Display。Display 中可开启 High-contrast hex grid，让六边格在战斗中持续清晰。战斗中不能暂停、加速或改选。齿轮底部的 Leave match 需确认，确认窗口不暂停时钟。
+- **单场沙盒**　首页点 Sandbox。默认 All classes（8v8），开战前拖动换位，悬停看起手和触及范围。Seed 影响争格与刺客暴击。设置 v4、阵容 v2 只读写当前格式。点 Local match 返回首页，正式对局使用默认地图和职业。详见[沙盒操作](design-log/007-battle-sample.md)。
 
 ## 开发与验证
 
@@ -25,8 +28,10 @@ npm run build
 | `npm test` | 重新构建并运行全部自动测试，包括执行 HTML 内实际打包的模块 |
 | `npm run batch` | 运行当前样本与职业组合，输出含版本、完整初态、种子及逐场指标的 `dist/batch.json` |
 | `npm run scale` | 四组 20v20 正反对照与刺客单挑，写入 `dist/scale.json` |
+| `node --experimental-strip-types tools/match-sample.mjs 0 100` | 统计 100 局战斗规模、战果和按默认时钟估算的整局时长 |
+| `node --experimental-strip-types tools/bot-sample.mjs 100` | 在同一批赛程比较投入策略和机器人行为 |
 | `npm run preview` | 可选的本机 HTTP 预览，仅提供已构建的单一页面。离线双击不需要启动服务 |
 
-源码见 [角色](src/content/catalog.ts)、[配置](src/content/config.ts)、[模拟步](src/simulation/battle.ts)、[场景](src/debug/scenes.ts)、[绘制](src/rendering/arena.ts)、[界面](src/ui/main.ts)。生成目录不跟踪。渲染不参与判定。Node 的类型擦除和测试用 VM 模块会发出实验性功能提示。
+源码见 [角色](src/content/catalog.ts)、[配置](src/content/config.ts)、[模拟步](src/simulation/battle.ts)、[场景](src/debug/scenes.ts)、[绘制](src/rendering/arena.ts)、[八场界面](src/ui/match.ts)、[沙盒界面](src/ui/main.ts)。生成目录不跟踪。渲染不参与判定。Node 的类型擦除和测试用 VM 模块会发出实验性功能提示。
 
-[开发进度和任务索引](PROJECT_STATE.md) · [角色](design-log/characters/README.md) · [验收案例](tests/acceptance.md) · [A1 实测](tests/reports/A1.md)
+[开发进度和任务索引](PROJECT_STATE.md) · [角色](design-log/characters/README.md) · [验收案例](tests/acceptance.md) · [A1 实测](tests/reports/A1.md) · [A2 实测](tests/reports/A2.md)

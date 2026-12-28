@@ -27,12 +27,9 @@ output { color:var(--gold) }
 /* Keep this inline PNG out of CSS variables. Its data URL exceeds 2 MiB. */
 .field,.sky { background-image:/*COURTYARD*/; background-repeat:no-repeat }
 .field { aspect-ratio:1774 / 926.4877; background-color:#e9e1cf; background-position:center; background-size:100% 100% }
-.field::before,.field::after { content:""; position:absolute; inset:0; pointer-events:none }
+.field::before { content:""; position:absolute; inset:0; pointer-events:none }
 .field::before { background:linear-gradient(#291658d6,#39337529 28%,transparent 60%,#6242aa52); opacity:0 }
 .field.storm::before { opacity:1 }
-.field::after { bottom:80%; background:radial-gradient(ellipse at 10% 70%,#fff9,transparent 22%),radial-gradient(ellipse at 70% 40%,#fff8,transparent 18%); animation:mist 16s ease-in-out infinite alternate }
-.still::after { animation-play-state:paused }
-@keyframes mist { from { transform:translateX(-18%); opacity:.4 } to { transform:translateX(25%); opacity:.8 } }
 .field canvas { position:absolute; left:2.73957%; top:13.83878%; width:94.52086%; height:auto; touch-action:none }
 #result { position:absolute; inset:3% 32% auto; text-align:center; color:#fff4ce; background:#101724ed; font-weight:850; padding:6px; font-size:clamp(12px,1.7vw,24px); border-radius:8px; border:1px solid var(--gold) }
 nav { padding:14px 0; flex-wrap:wrap; gap:9px }

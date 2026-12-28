@@ -1,28 +1,34 @@
 export const HZ = 60
 export let OVERTIME = 30 * HZ
 export let LIMIT = 60 * HZ
-// 1 HP = 1,800,000 ticks. Integral of 0.02 + 0.004 t over step n
-// in overtime is (600 + 2*n - 1) / 1,800,000 of maximum HP.
+// 1 HP = 1,800,000 ticks. Integrate the linear rate over each overtime step.
 export const HP = 1_800_000
 export type Side = 'left' | 'right'
 export type Result = 'leftWin' | 'rightWin' | 'mutual' | 'timeout'
 
-let base=600,growth=1
+export function clockRules(storm:number,end:number,initialPercent:number,growthPercent:number) {
+  return Object.freeze({
+    overtime:storm*HZ,limit:end*HZ,
+    base:initialPercent*HP/(100*HZ),
+    growth:growthPercent*HP/(200*HZ*HZ)
+  })
+}
+export type Clock=ReturnType<typeof clockRules>
+let sandbox=clockRules(30,60,2,.4)
 export function setClock(storm:number,end:number,initialPercent:number,growthPercent:number) {
-  OVERTIME=storm*HZ
-  LIMIT=end*HZ
-  base=initialPercent*HP/(100*HZ)
-  growth=growthPercent*HP/(200*HZ*HZ)
+  sandbox=clockRules(storm,end,initialPercent,growthPercent)
+  OVERTIME=sandbox.overtime
+  LIMIT=sandbox.limit
 }
 
-export function disaster(step: number, maxHealth: number): number {
-  const n = step - OVERTIME
-  return n <= 0 ? 0 : Math.round(maxHealth*(base+growth*(2*n-1)))
+export function disaster(step:number,maxHealth:number,clock=sandbox):number {
+  const n=step-clock.overtime
+  return n<=0?0:Math.round(maxHealth*(clock.base+clock.growth*(2*n-1)))
 }
 
-export function outcome(step: number, left: boolean, right: boolean): Result | null {
+export function outcome(step:number,left:boolean,right:boolean,clock=sandbox):Result|null {
   if (!left || !right) return left ? 'leftWin' : right ? 'rightWin' : 'mutual'
-  return step >= LIMIT ? 'timeout' : null
+  return step>=clock.limit?'timeout':null
 }
 
 export function damage(raw: number, defense: number): number {

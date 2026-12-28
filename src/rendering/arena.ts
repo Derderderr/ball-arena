@@ -29,8 +29,9 @@ function dot(g:Context,x:number,y:number,r:number,color:string,edge?:string) {
 
 function ground(g:Context,b:Battle) {
   const {width:w,height:h}=field
-  if(b.step>OVERTIME || (b.step===OVERTIME && !b.result)) {
-    const level=Math.min(1,(b.step-OVERTIME)/(LIMIT-OVERTIME))
+  const start=b.clock?.overtime??OVERTIME, end=b.clock?.limit??LIMIT
+  if(b.step>start || (b.step===start && !b.result)) {
+    const level=Math.min(1,(b.step-start)/(end-start))
     g.fillStyle='rgba(59,35,111,'+(.13+level*.16)+')'
     g.fillRect(0,0,w,h)
     g.lineWidth=.09
@@ -210,7 +211,7 @@ function farewell(g:Context,b:Battle,e:BattleEvent,t:number,assist:boolean) {
 }
 
 export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collision:boolean,lines:boolean,
-                     reduced=false,assist=false,soft=false,numbers=true,hover=-1) {
+                     reduced=false,assist=false,soft=false,numbers=true,hover=-1,selected:number[]=[],clearGrid=false) {
   const factor=zoom
   const scale=g.canvas.width/view.width*factor
   const {left,top}=camera(factor)
@@ -219,7 +220,7 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
   g.setTransform(scale,0,0,scale,left*scale,top*scale)
   g.lineCap='round'
   ground(g,b)
-  grid(g,b.step,assist)
+  grid(g,b.step,assist,clearGrid)
   if(!b.step && hover>=0) {
     const u=b.units.find(v=>b.hex.cell[v.id]===hover)
     if(u) {
@@ -261,6 +262,14 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
   if(lines) for(const u of b.units) {
     const target=b.units[u.target-1]
     if(u.hp && target?.hp) line(g,u,target,.045,'#6e3d96')
+  }
+  for(const id of selected) {
+    const u=b.units[id-1]
+    if(!u?.hp) continue
+    const target=b.units[u.target-1]
+    if(selected.length===1 && target?.hp) line(g,u,target,.055,'#ffe25c')
+    dot(g,u.x,u.y,.79,'#ffcd452e','#573708')
+    dot(g,u.x,u.y,.73,'transparent','#ffdf57')
   }
   const live=b.units.filter(u=>u.hp).sort((u,v)=>u.y-v.y)
   for(const u of live) {

@@ -188,5 +188,5 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   }
   get('applyTune').onclick=apply
   get('settings').onsubmit=e=>{e.preventDefault();apply()}
-  return open
+  return Object.assign(open,{restore:()=>applySettings(applied)})
 }

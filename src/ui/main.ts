@@ -1,3 +1,4 @@
+import { matchScreen } from './match.ts'
 import { pickCell } from '../rendering/hex.ts'
 import { Participation } from './hex.ts'
 import { unlock, silence, hear, playSound } from './sound.ts'
@@ -17,6 +18,7 @@ const canvas=document.querySelector('canvas')!
 const ctx=canvas.getContext('2d')!
 const play=el<HTMLButtonElement>('play'), next=el<HTMLButtonElement>('step')
 const speed=el<HTMLSelectElement>('speed')
+const labGrid=el<HTMLInputElement>('labGrid')
 const soft=el<HTMLInputElement>('softEffects'), numbers=el<HTMLInputElement>('numbers')
 const assist=el<HTMLInputElement>('assist'), reduced=el<HTMLInputElement>('reduced')
 reduced.checked=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
@@ -40,9 +42,8 @@ function collect() {
 function render() {
   // Let the last hit fade without advancing combat or mutating replay events.
   const events=tail?recent.filter(e=>b.step+tail-e.step<24).map(e=>({...e,step:e.step-tail})):recent
-  draw(ctx,b,events,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked,hover)
+  draw(ctx,b,events,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked,hover,[],labGrid.checked)
   el('court').classList.toggle('storm', b.step>OVERTIME || (b.step===OVERTIME && !b.result))
-  el('court').classList.toggle('still', reduced.checked || !running)
   document.querySelector('main')!.classList.toggle('assist',assist.checked)
   for(const side of ['left','right'] as const) {
     const {hp,max,fraction,shield,count,summons}=totals(b,side)
@@ -90,8 +91,13 @@ play.onclick=()=>{
 }
 el('reset').onclick=reset
 next.onclick=()=>{unlock();step(b);collect();playSound();render()}
-for(const toggle of [bars,lines,collision,reduced,assist,soft,numbers]) toggle.onchange=()=>{playSound('tap');render()}
+for(const toggle of [bars,lines,collision,reduced,assist,soft,numbers,labGrid]) toggle.onchange=()=>{playSound('tap');render()}
 function loop(now:number) {
+  if(el('lab').hidden) {
+    updateMatch(now)
+    requestAnimationFrame(loop)
+    return
+  }
   if(running) {
     clock.advance(b,Math.max(0,now-last),Number(speed.value),collect)
     playSound()
@@ -113,4 +119,9 @@ const openSettings=settings(()=>{
   if(running) {running=false;silence();render()}
 },width=>refit(width))
 const refit=editor(canvas,s=>{scene=s;reset()},role=>openSettings(role))
+const updateMatch=matchScreen(()=>{
+  openSettings.restore()
+  running=false
+  render()
+})
 requestAnimationFrame(loop)

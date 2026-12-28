@@ -85,11 +85,23 @@ export function dashCell(h:Board,u:Unit,live:Unit[],limit:number) {
   }
 }
 
+function travelTicks(u:Unit) {
+  return Math.ceil(HZ*pitch/config[u.role].speed)
+}
 function reach(u:Unit) {
   return config[u.role].range
 }
 export function hexReach(h:Board,u:Unit,v:Unit) {
   return steps(h.cell[u.id],h.cell[v.id])<=reach(u)
+}
+
+// Losing a contested cell must not buy half a step of windup in a
+// symmetric melee approach. Keep the halfway occupancy for incoming damage.
+export function waitForContact(h:Board,u:Unit,v:Unit) {
+  const walk=h.travel[v.id]
+  return walk && v.target===u.id && u.side!==v.side && h.cell[v.id]===walk.to &&
+    config[u.role].weapon.kind!=='shot' && config[v.role].weapon.kind!=='shot' &&
+    reach(u)===reach(v) && travelTicks(u)===walk.duration
 }
 
 // One occupied cell per unit. A pending destination is unavailable for
@@ -203,7 +215,7 @@ export function moveHex(b:Battle,h:Board,live:Unit[]) {
   // still commit together so roster order never grants a free first hit.
   const winners=Array.from(plans,([to,group])=>{
     const u=contest(b.seed,b.step,group)
-    return {to,u,duration:Math.ceil(HZ*pitch/config[u.role].speed)}
+    return {to,u,duration:travelTicks(u)}
   })
   winners.sort((a,b)=>reach(a.u)-reach(b.u)||a.duration-b.duration)
   for(const {to,u,duration} of winners) {

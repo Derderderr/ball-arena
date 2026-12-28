@@ -2,7 +2,7 @@ import { catalog, type Role } from './catalog.ts'
 import type { Character, Stats, Strike } from './types.ts'
 import { HZ } from '../simulation/rules.ts'
 
-export const version = { gameVersion:'a1', simulationVersion:8, contentVersion:5 } as const
+export const version = { gameVersion:'a1', simulationVersion:9, contentVersion:5 } as const
 export const teamLimit=20
 export const field={width:48,height:19.2}
 export const tuning={searchRadius:2,retry:15,spellRecovery:18}

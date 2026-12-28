@@ -1,7 +1,7 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { shell, modules, read } from './check.mjs'
 
-const template = shell.replace('/*STYLE*/', () => read('ui/style.css'))
+const template = shell.replace('/*STYLE*/', () => read('ui/style.css')+'\n'+read('ui/match.css'))
   .replace('/*MAP*/', () => JSON.stringify({ imports: modules }))
 if (/<(?:link|script|img|audio)\b[^>]*(?:src|href)\s*=|@import|url\(/i.test(template)) throw Error('External resource')
 const sky = readFileSync('src/assets/courtyard.png').toString('base64')

@@ -17,7 +17,7 @@ function lane(role,enemy='shield_guard') {
 const effects=()=>({hits:[],births:[],healing:new Map()})
 
 test('Hex v4 • separate build, critical and axe parameters',()=>{
-  assert.deepEqual(version,{gameVersion:'a1',simulationVersion:8,contentVersion:5})
+  assert.deepEqual(version,{gameVersion:'a1',simulationVersion:9,contentVersion:5})
   const a=config.assassin, g=config.great_axe_warrior
   assert.deepEqual([a.health,a.attack,a.dash,a.critical.chance,a.critical.multiplier],[60,18,12,.2,2])
   assert.deepEqual([g.health,g.speed,g.weapon.arc,g.weapon.outer],[140,1.4,Math.PI,1.5])

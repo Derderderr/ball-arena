@@ -5,7 +5,7 @@ import { advanceShots, fire } from './projectiles.ts'
 import { critical, cast, dash } from './skills.ts'
 import { restore,tickEvergreen } from './support.ts'
 import { HZ,HP } from './rules.ts'
-import { hexReach, hexSwing, moveHex, cells } from './hex.ts'
+import { hexReach, waitForContact, hexSwing, moveHex, cells } from './hex.ts'
 import { resolve } from './resolve.ts'
 
 // Carry elapsed recharge ticks only. A full bar cannot bank extra mana.
@@ -20,7 +20,7 @@ function act(b:Battle,u:Unit,live:Unit[],effects:Effects) {
   if(u.phase==='idle') {
     if(b.hex.travel[u.id]) return
     if(cast(b,u,live,effects)) return
-    if(!target?.hp || !(hexReach(b.hex,u,target))) return
+    if(!target?.hp || !hexReach(b.hex,u,target) || waitForContact(b.hex,u,target)) return
     u.phase='windup'
     u.age=0
     record(b,'start',u,target)

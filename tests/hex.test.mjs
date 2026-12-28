@@ -101,7 +101,7 @@ test('Hex · six presets, summons, determinism, unique occupancy and reproducibl
       assert.ok(occupied.every(i=>cells[i]))
       for(const e of b.events) if(e.kind==='hit'&&!first.has(e.source)) first.set(e.source,b.step)
     })
-    // Simulation 8 / content 5. First divergences are recorded in reports/A1.md.
+    // Simulation 9 / content 5. All six hashes are unchanged from simulation 8.
     const baseline={hexColumn:'bf9ed6bc7d80a58c',hexWide:'e9031aaf49667a9f',
       hexGuard:'783d7a139fd13eff',hexSummon:'dbc21078984809bc',
       hexCrowd:'be1ad93e13888294',hexRoster:'831b2ba581c6d80e'}
@@ -227,6 +227,27 @@ test('Hex · guard in both reported lineups advances twice and attacks without r
     }
     assert.deepEqual(moves,[[1,91],[46,90]])
     assert.ok(b.events.some(e=>e.kind==='start' && e.source===id && e.target===1))
+  }
+})
+
+test('Hex · symmetric melee waits for landing even when one fighter wins the tile lottery',()=>{
+  for(const seed of [1,2,7,42]) for(const z of [94,95]) {
+    const roster=[spawn(84),spawn(z,'right')]
+    for(const pair of [roster,roster.slice().reverse()]) {
+      const starts=[],hits=[]
+      const b=run(beginHex({seed,roster:pair}),state=>{
+        for(const e of state.events) {
+          if(e.kind==='start') {
+            assert.ok(state.units.every(u=>!state.hex.travel[u.id]))
+            starts.push(e.step)
+          }
+          if(e.kind==='hit') hits.push(e.step)
+        }
+      })
+      assert.deepEqual(starts.slice(0,2),[181,181])
+      assert.deepEqual(hits.slice(0,2),[205,205])
+      assert.equal(b.result,'mutual')
+    }
   }
 })
 

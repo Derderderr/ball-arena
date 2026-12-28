@@ -24,21 +24,22 @@ function hexPath(g:Context,p:Point) {
   for(let i=1;i<6;i++) g.lineTo(p.x+corners[i].x,p.y+corners[i].y)
   g.closePath()
 }
-function tile(g:Context,p:Point,fill:string,line:string) {
+function tile(g:Context,p:Point,fill:string,line:string,width=.022) {
   g.beginPath()
   hexPath(g,p)
   g.fillStyle=fill
   g.fill()
-  g.lineWidth=.022
+  g.lineWidth=width
   g.strokeStyle=line
   g.stroke()
 }
-export function grid(g:Context,step:number,assist:boolean) {
+export function grid(g:Context,step:number,assist:boolean,clear=false) {
   g.save()
-  g.globalAlpha=Math.max(.11,1-step/33)
+  g.globalAlpha=clear?1:Math.max(.11,1-step/33)
   for(const c of cells) {
     const fill=c.col<columns*.4?(assist?'#328df524':'#30bf932c'):c.col>=columns*.6?(assist?'#ff932529':'#ff544428'):'#fff6d435'
-    tile(g,c,fill,'#41426372')
+    if(clear) tile(g,c,step?'transparent':fill,'#303849a6',.043)
+    else tile(g,c,fill,'#41426372')
   }
   g.restore()
 }

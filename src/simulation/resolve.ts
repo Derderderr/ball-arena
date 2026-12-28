@@ -15,7 +15,7 @@ export function resolve(b:Battle,live:Unit[],effects:Effects) {
   for(const u of live) {
     const health=config[u.role].health
     const group=packets.get(u.id)??[]
-    const total=group.reduce((sum,hit)=>sum+hit.amount,disaster(b.step,health))
+    const total=group.reduce((sum,hit)=>sum+hit.amount,disaster(b.step,health,b.clock))
     const heal=effects.healing.get(u.id)??0
     if(!total && !heal) continue
     const next=settle(u.hp,health*HP,u.shield,total,heal)
@@ -29,6 +29,6 @@ export function resolve(b:Battle,live:Unit[],effects:Effects) {
     }
   }
   b.units.push(...effects.births)
-  b.result=outcome(b.step,b.units.some(u=>u.hp && u.side==='left'),b.units.some(u=>u.hp && u.side==='right'))
-  if(!b.result && b.step===OVERTIME) record(b,'overtime',live[0])
+  b.result=outcome(b.step,b.units.some(u=>u.hp && u.side==='left'),b.units.some(u=>u.hp && u.side==='right'),b.clock)
+  if(!b.result && b.step===(b.clock?.overtime??OVERTIME)) record(b,'overtime',live[0])
 }

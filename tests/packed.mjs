@@ -4,16 +4,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createContext,SourceTextModule } from 'node:vm'
 
-export async function openSample(path,AudioContext) {
+export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage) {
   const html=readFileSync(path,'utf8')
   const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
   const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
   const downloads=[]
   const controls=new Map()
   const element=()=>({
-    style:{},children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
+    style:{},clientWidth:0,clientHeight:0,children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
     click(){this.onclick?.()},showModal(){this.open=true},close(){this.open=false},reportValidity(){},
     getContext:()=>g,
+    getBoundingClientRect:()=>({left:0,top:0,width:1920,height:870}),setPointerCapture(){},
     set id(value){controls.set(value,this)},
     querySelector(){return element()},append(...kids){this.children.push(...kids)},
     add(x){this.children.push(x)},replaceChildren(...kids){this.children=kids},setAttribute(){}
@@ -40,7 +41,8 @@ export async function openSample(path,AudioContext) {
     assert.equal(y,-25)
     draws++
   }
-  const env=createContext({AudioContext,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+  const env=createContext({window:{innerWidth:1280,innerHeight:720,addEventListener(){}},AudioContext,localStorage,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+    ...(seed===undefined?{}:{crypto:{getRandomValues:values=>values.fill(seed)}}),
     Option:class {constructor(text,value){this.text=text;this.value=value}},
     document:{querySelector:()=>canvas,getElementById:get,createElement:element}})
   const cache=new Map()
@@ -54,6 +56,7 @@ export async function openSample(path,AudioContext) {
     return cache.get(name)
   })
   await main.evaluate()
+  if(mode==="sandbox") get("toLab").click()
   assert.ok(draws>=4)
-  return {get,canvas,downloads,tick:time=>tick(time)}
+  return {get,canvas,downloads,tick:time=>{now=time;tick(time)}}
 }
