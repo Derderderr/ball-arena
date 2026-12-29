@@ -1,4 +1,7 @@
-import { columns, cells, nearest, pitch, steps } from '../simulation/hex.ts'
+import { strikeTick } from '../simulation/melee.ts'
+import type { Battle } from '../simulation/model.ts'
+import { config, timing } from '../content/config.ts'
+import { columns, cells, nearest, pitch, steps, blocker, swingCovers } from '../simulation/hex.ts'
 import { type Point } from '../simulation/geometry.ts'
 import { view, toField } from './viewport.ts'
 
@@ -80,5 +83,48 @@ export function areaTiles(g:Context,p:Point,radius:number,warning=false) {
   g.lineWidth=.072
   g.strokeStyle=warning?main:light
   g.stroke()
+  g.restore()
+}
+
+export type Overlay={id:number,moves:boolean,hits:boolean}
+export function diagnostics(g:Context,b:Battle,{id,moves,hits}:Overlay) {
+  const u=b.units[id-1]
+  if(!u) return
+  const h=b.hex,at=h.cell[id],c=config[u.role]
+  g.save()
+  if(hits) {
+    if(u.hp && c.weapon.kind!=='shot') {
+      // act() increments age after resolving the active frame.
+      const active=timing(c).active,frame=strikeTick(c.active)
+      const now=u.phase==='active'?u.age===frame+1:u.lastStrike===b.step && active===frame+1
+      for(const cell of cells) if(cell.id!==at && swingCovers(h,u,cell.id))
+        tile(g,cell,now?'#ff354a99':'#ff5b5340',now?'#810921':'#a52b41',now?.11:.045)
+    } else if(u.hp) ranges(g,at,c.range,c.range)
+    // An interceptor touches a shot at the sum of the two collision radii.
+    for(const shot of b.shots) if(shot.source===id) {
+      g.beginPath()
+      g.arc(shot.x,shot.y,shot.radius+blocker,0,2*Math.PI)
+      g.strokeStyle='#a80728'
+      g.lineWidth=.08
+      g.stroke()
+    }
+    for(const e of b.events) if(e.source===id && e.kind==='hit')
+      tile(g,cells[h.cell[e.target]],'#ff3446aa','#890329',.12)
+  }
+  if(moves && u.hp) {
+    const walk=h.travel[id]
+    const target=b.units[u.target-1]
+    if(target?.hp) tile(g,cells[h.cell[target.id]],'#9a64ff25','#6227aa',.08)
+    tile(g,cells[at],'#18cbff36','#006b8e',.085)
+    if(walk) {
+      const to=cells[walk.to]
+      if(at!==walk.to) tile(g,to,'#ffc63864','#a95f00',.1)
+      g.beginPath()
+      g.moveTo(u.x,u.y);g.lineTo(to.x,to.y)
+      g.lineWidth=.1
+      g.strokeStyle=at===walk.to?'#006b8e':'#a95f00'
+      g.stroke()
+    }
+  }
   g.restore()
 }

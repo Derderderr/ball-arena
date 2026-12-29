@@ -1,4 +1,4 @@
-import { grid, ranges, zoom, camera, areaTiles, danger } from './hex.ts'
+import { diagnostics, type Overlay, grid, ranges, zoom, camera, areaTiles, danger } from './hex.ts'
 import { blocker } from '../simulation/hex.ts'
 import { config, field } from '../content/config.ts'
 import { HP, OVERTIME, LIMIT } from '../simulation/rules.ts'
@@ -89,7 +89,7 @@ function weapon(g:Context,u:Unit,step=-1) {
   const a=held?edge.a:{x:u.x+facing*r*.86,y:u.y+r*.24}
   const width=edge.radius*2, steel=active?gold:'#b0c7de'
   if(w.kind==='push') {
-    // Only the leading edge is the contact segment.
+    // Draw the shield face and boss along the same normal.
     const back=add({x:(a.x+p.x)/2,y:(a.y+p.y)/2},u.facing,-.12)
     line(g,add(a,u.facing,-.1),add(p,u.facing,-.1),.35,ink)
     line(g,add(a,u.facing,-.1),add(p,u.facing,-.1),.26,u.shield?'#3989b7':'#797790')
@@ -211,7 +211,7 @@ function farewell(g:Context,b:Battle,e:BattleEvent,t:number,assist:boolean) {
 }
 
 export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collision:boolean,lines:boolean,
-                     reduced=false,assist=false,soft=false,numbers=true,hover=-1,selected:number[]=[],clearGrid=false) {
+                     reduced=false,assist=false,soft=false,numbers=true,hover=-1,selected:number[]=[],clearGrid=false,overlay?:Overlay) {
   const factor=zoom
   const scale=g.canvas.width/view.width*factor
   const {left,top}=camera(factor)
@@ -221,7 +221,8 @@ export function draw(g:Context,b:Battle,events:BattleEvent[],bars:boolean,collis
   g.lineCap='round'
   ground(g,b)
   grid(g,b.step,assist,clearGrid)
-  if(!b.step && hover>=0) {
+  if(overlay) diagnostics(g,b,overlay)
+  if(!b.step && hover>=0 && !overlay?.hits) {
     const u=b.units.find(v=>b.hex.cell[v.id]===hover)
     if(u) {
       const c=config[u.role]

@@ -1,7 +1,6 @@
 import { starters } from '../content/catalog.ts'
-import { teamLimit } from '../content/config.ts'
 import type { Scene } from '../simulation/model.ts'
-import { makeCells } from '../simulation/hex.ts'
+import { makeCells, deploymentCapacity } from '../simulation/hex.ts'
 import { allowed } from './editor.ts'
 import { arenaControls,roles,unitControls,validNumber,validSettings,type Control,type Settings } from './balance.ts'
 
@@ -12,7 +11,8 @@ const values=(fields:Control[])=>Object.fromEntries(fields.map(f=>[f.label,f.val
 
 export function settingsFile(s:Settings,kind:Scope) {
   if(!validSettings(s)) throw Error('Invalid settings')
-  return {...header,version:4,kind,
+  return {...header,version:5,kind,
+    quickActions:kind==='arena'?undefined:s.quickActions,
     arena:kind==='characters'?undefined:values(arenaControls(s)),
     characters:kind==='arena'?undefined:Object.fromEntries(roles.map(r=>[r,values(unitControls(s.units[r]))]))}
 }
@@ -52,17 +52,24 @@ export function readFile(text:string,base?:Settings) {
   if(base) {
     check(kind==='arena'||kind==='characters'||kind==='settings')
     if(kind!=='characters') keys.push('arena')
-    if(kind!=='arena') keys.push('characters')
+    if(kind!=='arena') {
+      keys.push('characters')
+      if(data.version===5) keys.push('quickActions')
+    }
   } else {
     check(kind==='lineup')
     keys.push('name','width','scene')
   }
   object(data,keys)
-  check(data.format===header.format && data.version===(base?4:2))
+  check(data.format===header.format && (base?data.version===4||data.version===5:data.version===2))
   if(base) {
     const next=structuredClone(base)
     if(kind!=='characters') install(data.arena,arenaControls(next))
     if(kind!=='arena') {
+      // A v4 character file predates short actions, including v4 in old replays.
+      const quick=data.version===5?data.quickActions:false
+      check(typeof quick==='boolean')
+      next.quickActions=quick
       object(data.characters,roles)
       for(const r of roles) {
         const fields=unitControls(next.units[r])
@@ -78,14 +85,15 @@ export function readFile(text:string,base?:Settings) {
   object(scene,['seed','roster'])
   const {seed,roster}=scene
   check(typeof seed==='number' && seed===(seed>>>0))
-  check(Array.isArray(roster) && roster.length<=2*teamLimit)
+  const capacity=deploymentCapacity(width)
+  check(Array.isArray(roster) && roster.length<=2*capacity)
   const count={left:0,right:0}
   const tiles=makeCells(width),used=new Set<number>()
   const result:Scene={seed,roster:[]}
   for(const entry of roster) {
     object(entry,['side','role','col','row'])
     const {side,role,col,row}=entry
-    check((side==='left'||side==='right') && ++count[side]<=teamLimit)
+    check((side==='left'||side==='right') && ++count[side]<=capacity)
     const starter=starters.find(id=>id===role)
     const tile=tiles.find(c=>c.col===col && c.row===row)
     check(starter && tile && allowed(side,tile.col,width) && !used.has(tile.id))

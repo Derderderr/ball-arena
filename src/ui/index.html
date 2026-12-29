@@ -17,6 +17,7 @@
     </svg>
     <h1>{{title}}</h1><span class="mode">{{mode}}</span>
     <div class="grow"></div>
+    <button id="labDebug" aria-expanded="false" aria-controls="debugWindow">{{labDebug}}</button>
     <button id="toMatch">{{localMatch}}</button><span id="version" class="label"></span><span id="fps"></span>
   </header>
   <div class="presets">
@@ -57,6 +58,7 @@
     <button type="button" id="play"></button>
     <button type="button" id="reset">{{reset}}</button>
     <button type="button" id="step">{{step}}</button>
+    <button id="saveLabReplay" hidden>{{saveReplay}}</button><small id="labSaved" role="status"></small>
     <select id="speed" aria-label="{{speed}}"></select>
     <div class="grow"></div>
     <label><input id="bars" type="checkbox" checked>{{bars}}</label>
@@ -69,6 +71,47 @@
     <label><input id="lines" type="checkbox">{{lines}}</label>
   </nav>
   <div id="hexStats"></div>
+  <section id="debugWindow" role="dialog" aria-labelledby="dbgTitle" hidden>
+    <div class="dbgHead"><strong id="dbgTitle" tabindex="0" title="{{moveDamage}}">{{labDebug}}</strong>
+      <button id="dbgClose" aria-label="{{dbgClose}}">×</button></div>
+    <div class="dbgClock" title="{{dbgMeasure}}"><b id="dbgTime"></b><span id="dbgCost"></span></div>
+    <div class="dbgTabs">
+      <button id="dbgInspect">{{inspect}}</button><button id="dbgStats">{{statsShort}}</button>
+      <button id="dbgEvents">{{replayEvents}}</button>
+    </div>
+    <div id="dbgContent">
+      <div id="dbgInfo">
+        <select id="dbgUnit" aria-label="{{dbgRole}}" title="{{dbgInspectHint}}"></select>
+        <div class="dbgToggles">
+          <label><input type="checkbox" id="dbgMove" checked>{{dbgMove}}</label>
+          <label><input type="checkbox" id="dbgReach">{{dbgReach}}</label>
+        </div>
+        <div id="dbgGuide" class="dbgNote">{{dbgGuide}}</div>
+        <div id="dbgShape" class="dbgNote"></div>
+        <dl id="dbgFields"></dl>
+        <div id="dbgSkill" class="dbgNote"></div>
+        <div id="dbgTiming" title="{{dbgMeasure}}">
+          <label>{{dbgStep}} <input id="dbgStep" type="number" min="1" step="1" placeholder="{{dbgLive}}" title="{{dbgCostHint}}"></label>
+          <b id="dbgReadout"></b><span id="dbgMean"></span>
+        </div>
+      </div>
+      <div id="dbgRanks" hidden>
+        <select id="dbgMetric" aria-label="{{dbgMetric}}"></select>
+        <div id="dbgRankNote" class="dbgNote"></div>
+        <div id="dbgBoard"></div>
+      </div>
+      <div id="dbgLog" hidden>
+        <div class="dbgFilters">
+          <select id="dbgActor" aria-label="{{dbgFilter}}"></select>
+          <select id="dbgKind" aria-label="{{dbgTypes}}"></select>
+        </div>
+        <div class="dbgNote">{{dbgRaw}}</div>
+        <div class="dbgPager"><button id="dbgOlder">{{dbgOlder}}</button><span id="dbgPage"></span><button id="dbgNewer">{{dbgNewer}}</button></div>
+        <div id="dbgEntries"></div>
+      </div>
+    </div>
+    <button id="dbgResize" aria-label="{{resizeDamage}}" title="{{resizeDamage}}"></button>
+  </section>
   <fieldset id="setup">
     <div class="row">
       <h2>{{edit}}</h2><small id="editNote"></small><div class="grow"></div>
@@ -102,6 +145,7 @@
       <strong id="lessonTitle"></strong>
       <button id="lessonNext" class="primary"></button>
     </div>
+    <button id="openReplays">{{replays}}</button>
     <button id="toLab">{{openSandbox}}</button>
     <button id="leaveLesson" hidden>{{skipLesson}}</button>
     <details id="gameSettings">
@@ -147,7 +191,7 @@
             <span>{{levelPlaceholder}}</span><div id="fighterIcon"></div><span id="cardSide"></span>
           </div>
           <strong id="cardName"></strong>
-          <div class="lineage"><i aria-hidden="true"></i>{{racePlaceholder}}</div>
+          <div class="lineage"><i aria-hidden="true"></i><span id="lineageText">{{racePlaceholder}}</span></div>
           <dl id="combatStats"></dl>
           <div class="abilityBox">
             <button id="abilityIcon" aria-label="{{skillStats}}" aria-describedby="abilityText">✦</button>
@@ -164,7 +208,7 @@
         <button id="showDamage" aria-controls="damageWindow" aria-expanded="false" aria-label="{{damageBoard}}" title="{{damageBoard}}">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
             <rect x="1" y="8" width="3" height="7" rx="1"/><rect x="6.5" y="2" width="3" height="13" rx="1"/><rect x="12" y="5" width="3" height="10" rx="1"/>
-          </svg><span>{{damageShort}}</span>
+          </svg><span>{{statsShort}}</span>
         </button>
         <div class="east"><div class="teamText"><strong>{{right}}</strong><span id="rightLife"></span></div>
           <div class="track"><i id="rightTrack"></i></div><div id="rightTypes" class="types"></div>
@@ -218,13 +262,59 @@
       <strong id="damageTitle" tabindex="0" title="{{moveDamage}}">{{damageBoard}}</strong>
       <button id="closeDamage" aria-label="{{closeDamage}}">×</button>
     </div>
+    <div class="metricTabs" role="group" aria-label="{{damageBoard}}">
+      <button id="statDamage" aria-pressed="true" title="{{dealtHint}}">{{damageShort}}</button>
+      <button id="statHealing" aria-pressed="false" title="{{healingHint}}">{{healingShort}}</button>
+      <button id="statTaken" aria-pressed="false" title="{{takenHint}}">{{takenShort}}</button>
+    </div>
     <div class="damageList" id="damageList" title="{{damageScale}}"></div>
     <button id="resizeDamage" aria-label="{{resizeDamage}}" title="{{resizeDamage}}"></button>
   </section>
+  <section id="library" hidden aria-labelledby="libraryHeading">
+    <div class="libraryShell">
+      <div class="libraryHead">
+        <button id="closeLibrary">← {{replayBack}}</button>
+        <h2 id="libraryHeading">{{replays}}</h2>
+        <div class="grow"></div>
+        <button id="importReplay">{{replayImport}}</button>
+        <input id="replayFile" type="file" hidden accept=".json,application/json">
+      </div>
+      <div id="replayGroups"></div>
+      <div id="replayPreview">
+        <div id="replaySummary"></div>
+        <div id="replayActions" hidden>
+          <button id="watchReplay" class="primary">{{replayWatch}} →</button>
+          <button id="favoriteReplay">★ {{replayFavorite}}</button>
+          <button id="exportReplay">{{replayExport}}</button>
+        </div>
+      </div>
+      <div class="libraryFoot"><span>{{replayPolicy}}</span><span id="replayMessage" role="status"></span></div>
+    </div>
+  </section>
+  <div id="replayBar" hidden aria-label="{{replayControls}}">
+    <input id="replaySeek" type="range" min="0" step="1" value="0" aria-label="{{replayTimeline}}">
+    <div class="playRow">
+      <button id="exitReplay">← {{replayBack}}</button>
+      <button id="restartReplay" title="{{replayRestart}}" aria-label="{{replayRestart}}">↺</button>
+      <button id="playReplay" class="primary"></button>
+      <button id="stepReplay">{{step}}</button>
+      <select id="replaySpeed" aria-label="{{speed}}"></select>
+      <span id="replayClock"></span><div class="grow"></div>
+      <button id="replayStats">{{statsShort}}</button>
+      <button id="replayEvents">{{replayEvents}}</button>
+      <button id="replayPick">{{replayPick}}</button>
+      <button id="hideReplay" title="{{replayHelp}}">{{replayHide}}</button>
+    </div>
+  </div>
+  <div id="replayFloat" hidden>
+    <div class="panelTitle"><span id="replayFloatTitle"></span><button id="closeReplayFloat" aria-label="{{replayClose}}">×</button></div>
+    <div id="replayFloatBody"></div>
+  </div>
   <div id="finalScreen" hidden>
     <div class="resultsPanel">
       <span class="eyebrow">{{localMatch}}</span><h2 id="champions"></h2>
       <div id="finalRanks"></div>
+      <small id="archiveNotice" role="status"></small>
       <details id="recap"><summary>{{recap}}</summary><div id="history"></div></details>
       <div class="resultButtons"><button id="backHome">{{exitMatch}}</button><button id="again" class="primary">{{again}} →</button></div>
     </div>
@@ -250,6 +340,7 @@
   <div class="labHeader">
     <h2 id="balanceTitle">{{tune}}</h2>
     <div class="grow"></div>
+    <label title="{{quickHint}}"><input type="checkbox" id="quickActions">{{quickActions}}</label>
     <button id="cancelTune" aria-label="{{cancel}}">×</button>
   </div>
   <div class="labBody">

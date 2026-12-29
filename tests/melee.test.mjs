@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin } from '../src/simulation/model.ts'
 import { step } from '../src/simulation/battle.ts'
+import { blade } from '../src/simulation/melee.ts'
+import { config } from '../src/content/config.ts'
 import { cells,hexSwing } from '../src/simulation/hex.ts'
 import { applySettings,defaults } from '../src/debug/balance.ts'
 
@@ -45,4 +47,35 @@ test('Lost target cancels windup before charge and crit are consumed',()=>{
     assert.equal(b.units[0].mana,0)
     assert.equal(b.units[0].random,0)
   }
+})
+
+test('A4 • shield peaks on the hit frame and retracts as all basic attack phases scale',()=>{
+  try {
+    for(const [rate,windup,active,cycles] of [[.8,22,12,[75,75]],[1.6,11,6,[37,38]]]) {
+      const draft=structuredClone(defaults)
+      draft.units.shield_guard.rate=rate
+      applySettings(draft)
+      const c=config.shield_guard
+      assert.deepEqual([c.windup,c.active],[windup,active])
+      const b=pack([104,105],'shield_guard'),u=b.units[0],starts=[],hits=[],reach=[]
+      while(b.step<=cycles[0]+cycles[1]+1) {
+        step(b)
+        for(const e of b.events) if(e.source===1) {
+          if(e.kind==='start') starts.push(e.step)
+          if(e.kind==='hit') hits.push(e.step)
+        }
+        if(b.step<=cycles[0]) {
+          const progress=u.phase==='active'?u.age/active:u.lastStrike===b.step?1:0
+          reach.push(blade(u,progress).a.x-u.x)
+        }
+      }
+      assert.deepEqual(starts,[1,1+cycles[0],1+cycles[0]+cycles[1]])
+      const peak=hits[0]-1
+      assert.deepEqual(hits,[windup+active/2+1,windup+active/2+1+cycles[0]])
+      assert.equal(reach[peak],c.weapon.reach)
+      for(let i=windup;i<=windup+active;i++)
+        assert.ok(i<=peak?reach[i]>reach[i-1]:reach[i]<reach[i-1])
+      assert.equal(reach[windup+active],c.radius)
+    }
+  } finally {applySettings(defaults)}
 })

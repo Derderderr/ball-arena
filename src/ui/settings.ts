@@ -4,7 +4,7 @@ import { type Role } from '../content/catalog.ts'
 import { columns,rowCount } from '../simulation/hex.ts'
 import { timing } from '../content/config.ts'
 import { describe } from '../content/describe.ts'
-import { roles,defaults,applySettings,arenaControls,unitControls,validNumber,validMana,prepare,type Control } from '../debug/balance.ts'
+import { roles,defaults,applySettings,arenaControls,unitControls,validNumber,validMana,prepare,castSteps,type Control } from '../debug/balance.ts'
 import { t, type Key } from '../i18n/text.ts'
 import { body } from '../rendering/sprites.ts'
 import { HZ } from '../simulation/rules.ts'
@@ -30,6 +30,7 @@ function portrait(canvas:HTMLCanvasElement,page:Page) {
 
 export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   const dialog=get<HTMLDialogElement>('balance')
+  const quick=get<HTMLInputElement>('quickActions')
   const tabs=new Map<Page,HTMLButtonElement>()
   let current:Page='arenaCard'
   let applied=structuredClone(defaults)
@@ -49,17 +50,19 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
         t('stormLength',{time:Math.max(0,a.endAt-a.stormAt)}))
     } else {
       const c=draft.units[current]
-      prepare(current,c)
+      prepare(current,c,draft.quickActions)
       const {windup,active}=timing(c)
       const m=c.mana
       if(m && !m.perSecond) facts.push(m.perAttack
         ?t('manaCount',{count:Math.ceil(m.max/m.perAttack)}):t('manaNone'))
-      const secs=(steps:number)=>(steps/HZ).toFixed(2)
+      const secs=(steps:number)=>(steps/HZ).toFixed(3).replace(/0$/,'')
       get('category').textContent=t(categories[current])
       get('roleTitle').textContent=t(current)
       get('summary').textContent=describe(c)
       facts.push(t('windupTime',{time:secs(windup)}),t('activeTime',{time:secs(active)}),
-        t('recoveryTime',{time:((HZ/c.rate-windup-active)/HZ).toFixed(3)}))
+        t('recoveryTime',{time:((HZ/c.rate-windup-active)/HZ).toFixed(3)}),
+        t('attackCycle',{time:(1/c.rate).toFixed(3)}))
+      if(m) facts.push(t('castTime',{time:secs(castSteps(draft.quickActions))}))
     }
     get('facts').replaceChildren(...facts.map(text=>{
       const chip=document.createElement('span')
@@ -91,12 +94,16 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
     control.type='number'
     control.id='edit-'+f.label
     control.min=String(f.min)
-    control.max=String(f.max)
-    control.step=String(f.step)
+    if(f.max!==Number.MAX_SAFE_INTEGER) control.max=String(f.max)
+    // Keep v4 fractional values editable, but nudge ordinary whole stats by 1.
+    const whole=f.label==='statDefense'||f.label==='statAttack'
+    const inputStep=(n:number)=>String(whole&&Number.isInteger(n)?1:f.step)
+    control.step=inputStep(f.value)
     control.required=true
     control.value=String(f.value)
     control.oninput=()=>{
       const n=control.valueAsNumber
+      control.step=inputStep(n)
       if(validNumber(f,n)) {
         invalid.delete(f.label)
         f.set(n)
@@ -108,7 +115,10 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
     return label
   }
 
+  quick.onchange=()=>{draft.quickActions=quick.checked;preview()}
+
   function show(page:Page) {
+    quick.checked=draft.quickActions
     current=page
     get('reachHelp').hidden=page==='arenaCard'||draft.units[page].reach===undefined
     get('closeIn').hidden=page!=='great_axe_warrior'
@@ -188,5 +198,5 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
   }
   get('applyTune').onclick=apply
   get('settings').onsubmit=e=>{e.preventDefault();apply()}
-  return Object.assign(open,{restore:()=>applySettings(applied)})
+  return Object.assign(open,{restore:()=>applySettings(applied),snapshot:()=>structuredClone(applied)})
 }

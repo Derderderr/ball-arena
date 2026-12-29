@@ -27,7 +27,7 @@ test('Hex · all tile centers round-trip through the camera, six equal neighbors
     }
   }
   assert.throws(()=>battle(spawn(95),spawn(95)),/spawn/)
-  assert.throws(()=>battle(...cells.slice(0,21).map(c=>spawn(c.id))),/limit/)
+  assert.throws(()=>battle(...cells.slice(0,81).map(c=>spawn(c.id))),/limit/)
 })
 
 test('Hex · shortest accessible attack position skips an enclosed nearby enemy',()=>{

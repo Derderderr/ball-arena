@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { scenes,mirror } from '../src/debug/scenes.ts'
 import { adjust,relocate,fitScene,allowed } from '../src/debug/editor.ts'
 import { cells,columns,nearest } from '../src/simulation/hex.ts'
+import { beginMatchBattle } from '../src/match/battle.ts'
 import { begin } from '../src/simulation/model.ts'
 import { applySettings,defaults } from '../src/debug/balance.ts'
 import { lineupFile,readFile,settingsFile } from '../src/debug/files.ts'
@@ -15,7 +16,7 @@ test('All presets use deployable, distinct cells with stable mirror and export',
     begin(scene)
   }
 })
-test('Swap allies, forbid the central strip and prevent a 21st starter',()=>{
+test('B36 • swap allies, forbid the center, allow a 21st starter only in sandbox',()=>{
   const s=structuredClone(scenes.hexCrowd)
   const [u,,v]=s.roster
   const a=nearest(u),b=nearest(v)
@@ -23,7 +24,11 @@ test('Swap allies, forbid the central strip and prevent a 21st starter',()=>{
   assert.equal(relocate(s,u,cells[19]),false)
   assert.equal(relocate(s,u,cells[b]),true)
   assert.deepEqual([nearest(u),nearest(v)],[b,a])
-  assert.equal(adjust(s,'left','healer',1),false)
+  beginMatchBattle(s)
+  assert.equal(adjust(s,'left','healer',1),true)
+  begin(s)
+  assert.throws(()=>beginMatchBattle(s),/limit/)
+  assert.deepEqual(readFile(JSON.stringify(lineupFile({name:'Extra',width:20,scene:s}))).scene,s)
   assert.equal(adjust(s,'left','shield_guard',-1),true)
   assert.equal(adjust(s,'left','healer',1),true)
   begin(s)

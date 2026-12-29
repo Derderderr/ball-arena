@@ -23,7 +23,14 @@ export function healingTarget(u:Unit,live:Unit[],range:number,measure:(a:Unit,b:
 }
 
 export function restore(b:Battle,effects:Effects,source:Unit,target:Unit,amount:number,tick=false) {
-  effects.healing.set(target.id,(effects.healing.get(target.id)??0)+Math.round(amount*HP))
+  const ticks=Math.round(amount*HP)
+  effects.healing.set(target.id,(effects.healing.get(target.id)??0)+ticks)
+  if(b.report) {
+    const sources=effects.healers??=new Map()
+    const group=sources.get(target.id)??[]
+    group.push({id:source.id,ticks})
+    sources.set(target.id,group)
+  }
   record(b,tick?'regen':'heal',source,target,amount)
 }
 

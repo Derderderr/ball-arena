@@ -1,3 +1,4 @@
+import { replays } from './replays.ts'
 import { step } from '../simulation/battle.ts'
 import { player, profileEditor, savePlayer } from './profile.ts'
 import { Lesson } from './lesson.ts'
@@ -23,6 +24,7 @@ export function matchScreen(enterLab:()=>void) {
       lesson.show(previous)
     }
   })
+  const archive=replays(watch,()=>{if(!room) watch.replayFrame(demo,recent,true)})
   profileEditor(()=>scores(null,0))
   const prompt=el('leavePrompt') as HTMLDialogElement
   const dots=Array.from({length:roundCount},()=>node('i'))
@@ -61,7 +63,7 @@ export function matchScreen(enterLab:()=>void) {
     el('game').classList.toggle('home',menu)
     el('game').classList.toggle('learning',!!lesson)
     el('demoTag').hidden=!menu
-    el('toLab').hidden=!menu
+    el('openReplays').hidden=el('toLab').hidden=!menu
     el('lesson').hidden=el('leaveLesson').hidden=!lesson
     el('leaveGame').hidden=menu || !!lesson
     el('roundDots').hidden=menu || !!lesson
@@ -102,6 +104,7 @@ export function matchScreen(enterLab:()=>void) {
     lesson=practice?new Lesson():undefined
     mode(false)
     resetBoard();unlock()
+    if(!practice) archive.reset()
     room=LocalMatch.withBots(practice?8:crypto.getRandomValues(new Uint32Array(1))[0])
     // Pause late in the public window so all seven practice picks are visible.
     if(lesson) lesson.time=room.view(0).remainingMs!*.95
@@ -145,6 +148,7 @@ export function matchScreen(enterLab:()=>void) {
     last=Math.max(last,time)
     room.advance(lesson?.time??last-origin)
     const v=room.view(0)
+    if(!lesson && (v.phase==='settlement' || v.phase==='final' || v.round!==previous?.round)) archive.archive(room)
     const {phase,round,finish}=v
     const changed=phase!==previous?.phase || round!==previous?.round
     if(round!==previous?.round) {
@@ -214,12 +218,13 @@ export function matchScreen(enterLab:()=>void) {
       settings.open=false
       if(prompt.open) prompt.close()
       watch.closeDamage()
-      finalBoard(v)
+      finalBoard(v,archive.review)
     }
     previous=v
   }
   home()
   return (time:number)=>{
+    if(archive.update(time)) return
     if(!room) return exhibition(time)
     if(lesson) {
       if(previous?.phase==='battle') lesson.time+=Math.max(0,Math.min(250,time-last))

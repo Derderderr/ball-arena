@@ -3,6 +3,7 @@ import { stream } from './random.ts'
 import { HZ } from '../simulation/rules.ts'
 import { schedule, roundCount, type Plan } from './schedule.ts'
 import { blank, edit, lock, payout, ranks, settlePrediction, type Edit, type Ticket } from './prediction.ts'
+import { track } from '../simulation/report.ts'
 import { step } from '../simulation/battle.ts'
 import type { Battle } from '../simulation/model.ts'
 import { beginMatchBattle, prepare, matchClock, type Finish, type Prepare } from './battle.ts'
@@ -182,9 +183,15 @@ export class LocalMatch {
     return this.#phase==='settlement' || this.#phase==='final'?this.#finish!.step:0
   }
 
+  // Local archive only. Include rounds crossed in a background tab, never future scenes.
+  completed(from:number) {
+    return this.#players[0].history.slice(from).map(h=>({
+      scene:structuredClone(this.#plans[h.round-1].scene),receipt:structuredClone(h)
+    }))
+  }
   // Trusted renderer only. Seat views never receive simulation state or seeds.
   playback(observe?:(battle:Battle)=>void) {
-    const b=this.#screen??=beginMatchBattle(this.#plans[this.#index].scene)
+    const b=this.#screen??=track(beginMatchBattle(this.#plans[this.#index].scene))
     const target=this.#visibleStep()
     while(b.step<target && !b.result) {
       step(b)

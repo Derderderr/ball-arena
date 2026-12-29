@@ -7,6 +7,7 @@ import { draw } from '../rendering/arena.ts'
 import { pickCell } from '../rendering/hex.ts'
 import { body } from '../rendering/sprites.ts'
 import { totals, type Battle, type BattleEvent, type Unit } from '../simulation/model.ts'
+import { scores, type Metric } from '../simulation/report.ts'
 import { HP, HZ, type Side } from '../simulation/rules.ts'
 
 export const el=(id:string)=>document.getElementById(id)!
@@ -150,6 +151,7 @@ export function spectator(onInspect:()=>void) {
       el('fighterCard').className=sideClass(u.side)
       el('fighterIcon').replaceChildren(icon(u.role,u.side))
       el('cardSide').textContent=t(u.side)
+      el('lineageText').textContent=instance && u.owner?t('summonedBy',{id:u.owner}):t('racePlaceholder')
       el('cardName').textContent=instance?name(u):t(u.role)
       el('abilityText').textContent=describe(c)||empty
       el('inspection').scrollTop=0
@@ -171,6 +173,19 @@ export function spectator(onInspect:()=>void) {
   const panel=el('damageWindow'),list=el('damageList'),toggle=el('showDamage')
   const fitPanel=floating(panel,el('damageTitle'),el('resizeDamage'))
   const rows=new Map<number,{row:HTMLElement,bar:HTMLElement,value:HTMLElement}>()
+  const tabs={damage:el('statDamage'),healing:el('statHealing'),taken:el('statTaken')}
+  let metric:Metric='damage'
+  function setMetric(next:Metric) {
+    metric=next
+    for(const [key,button] of Object.entries(tabs)) button.setAttribute('aria-pressed',String(key===metric))
+    lastSort=-1
+  }
+  for(const key of Object.keys(tabs) as Metric[]) tabs[key].onclick=()=>{
+    setMetric(key)
+    damage()
+    list.scrollTop=0
+    rows.get(chosen)?.row.scrollIntoView?.({block:'nearest'})
+  }
   let lastAssist=false
   function closeDamage() {
     panel.hidden=true
@@ -191,17 +206,16 @@ export function spectator(onInspect:()=>void) {
   function damage() {
     if(panel.hidden) return
     const second=Math.floor(b.step/HZ),assist=input('colorHelp').checked
+    const data=scores(b,metric)
     if(assist!==lastAssist) {rows.clear();lastAssist=assist}
     if(second!==lastSort || rows.size!==b.units.length || b.result) {
       lastSort=second
-      const ranked=[...b.units].sort((a,b)=>b.damage-a.damage).map(u=>{
+      const ranked=data.sort((a,b)=>b.total-a.total).map(({u})=>{
         const existing=rows.get(u.id)
         if(existing) return existing.row
         const row=node('button','',sideClass(u.side))
         const meter=node('span','','meter'),bar=node('i'),value=node('b')
         meter.append(bar,value)
-        row.title=t(u.side)+' · '+name(u)
-        row.setAttribute('aria-label',row.title)
         row.append(icon(u.role,u.side),node('span',name(u)),meter)
         row.onclick=()=>choose(u.id===chosen?0:u.id)
         rows.set(u.id,{row,bar,value})
@@ -209,11 +223,19 @@ export function spectator(onInspect:()=>void) {
       })
       if(ranked.some((row,i)=>list.children[i]!==row)) list.replaceChildren(...ranked)
     }
-    const peak=Math.max(0,...b.units.map(u=>u.damage))
-    for(const u of b.units) {
+    const peak=Math.max(0,...data.map(s=>s.total))
+    for(const {u,own,total} of data) {
       const {row,bar,value}=rows.get(u.id)!
-      value.textContent=fmt(Math.round(u.damage))
-      bar.style.width=(peak?100*u.damage/peak:0)+'%'
+      const split=total>own
+      const cut=(split?100*own/total:100)+'%'
+      bar.style.background=split
+        ?'linear-gradient(to right,currentColor '+cut+',transparent '+cut+'),repeating-linear-gradient(120deg,#ffffff80 0 2px,transparent 2px 4px),currentColor'
+        :''
+      const detail=split?' · '+t('statSplit',{own:fmt(own),summons:fmt(total-own)}):''
+      value.textContent=fmt(Math.round(total))
+      row.title=t(u.side)+' · '+name(u)+detail
+      row.setAttribute('aria-label',row.title+' · '+value.textContent)
+      bar.style.width=(peak?100*total/peak:0)+'%'
       row.classList.toggle('out',!u.hp)
       row.setAttribute('aria-pressed',String(u.id===chosen))
     }
@@ -238,8 +260,18 @@ export function spectator(onInspect:()=>void) {
     el(id).onclick=()=>el('game').classList.toggle(cls)
   return {
     inspectFirst:()=>choose(1),
+    replayFrame(state:Battle,fx:BattleEvent[],seek=false) {
+      b=state;events=fx
+      if(seek) {
+        lastSort=lastHUD=-1
+        rows.clear()
+        if(chosen>b.units.length) {chosen=0;el('game').classList.toggle('infoOpen',false)}
+      }
+      drawFrame(seek)
+    },
     closeDamage,
     reset(preview=false,firstRound=false){
+      setMetric('damage')
       defaultCard=preview
       chosen=0;group='';hover=-1;teamKey='';lastSort=lastHUD=-1;events=[]
       rows.clear()

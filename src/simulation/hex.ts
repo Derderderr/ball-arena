@@ -1,5 +1,6 @@
+import { strikeTick } from './melee.ts'
 import { healingTarget } from './support.ts'
-import { config, tuning, teamLimit, field } from '../content/config.ts'
+import { config, tuning, field } from '../content/config.ts'
 import { add, direction, dot, sub, type Point } from './geometry.ts'
 import { type Battle, type Effects, type Unit, type Scene } from './model.ts'
 import { HZ } from './rules.ts'
@@ -7,6 +8,8 @@ import { HZ } from './rules.ts'
 export const pitch=1.5, blocker=pitch*.30
 export let columns=20,rows=10
 export const rowCount=(width:number)=>2*Math.round(width/4)
+export const deploymentColumns=(width=columns)=>width*2/5
+export const deploymentCapacity=(width=columns)=>deploymentColumns(width)*rowCount(width)
 export function makeCells(width:number) {
   const columns=width,rows=rowCount(width)
   return Array.from({length:columns*rows},(_,id)=>{
@@ -52,7 +55,7 @@ export type Board={version:2, cell:number[], travel:(Travel|undefined)[]}
 export function board(scene:Scene):Board {
   const cell=[-1], travel:Board['travel']=[]
   for(const side of ['left','right']) {
-    if(scene.roster.filter(u=>u.side===side).length>teamLimit) throw Error('Hex roster limit')
+    if(scene.roster.filter(u=>u.side===side).length>deploymentCapacity()) throw Error('Hex roster limit')
   }
   for(const u of scene.roster) {
     const id=nearest(u)
@@ -207,6 +210,7 @@ export function moveHex(b:Battle,h:Board,live:Unit[]) {
       u.facing=direction(u,plan.target)
       continue
     }
+    if(!c.speed) continue
     const group=plans.get(plan.next)??[]
     group.push(u)
     plans.set(plan.next,group)
@@ -239,14 +243,19 @@ export function summonCell(h:Board,u:Unit,occupied:Unit[]) {
     .sort((a,b)=>steps(from,a.id)-steps(from,b.id)||sign*(b.x-a.x||a.id-b.id))[0]
 }
 
+// Shared by the hit test and the sandbox overlay. Range alone does not imply a hit.
+export function swingCovers(h:Board,u:Unit,id:number) {
+  const c=config[u.role],w=c.weapon,from=h.cell[u.id]
+  if(w.kind==='shot'||steps(from,id)>(c.reach??c.range)) return false
+  const limit=w.kind==='push'?Math.cos(Math.PI/6):Math.cos(w.arc/2)
+  return dot(u.facing,direction(cells[from],cells[id]))+1e-9>=limit
+}
+
 export function hexSwing(h:Board,u:Unit,live:Unit[],effects:Effects) {
   const c=config[u.role],w=c.weapon
-  if(w.kind==='shot'||u.age!==Math.floor(c.active/2)) return
-  const from=h.cell[u.id],limit=w.kind==='push'?Math.cos(Math.PI/6):Math.cos(w.arc/2)
+  if(w.kind==='shot'||u.age!==strikeTick(c.active)) return
   for(const v of live) {
-    if(v.side===u.side || steps(from,h.cell[v.id])>(c.reach??c.range)) continue
-    const dir=direction(cells[from],cells[h.cell[v.id]])
-    if(dot(u.facing,dir)+1e-9<limit) continue
+    if(v.side===u.side || !swingCovers(h,u,h.cell[v.id])) continue
     u.hits.push(v.id)
     effects.hits.push({source:u,target:v,raw:c.attack*(u.crit?c.critical!.multiplier:1)})
   }

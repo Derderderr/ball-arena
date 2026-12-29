@@ -1,5 +1,6 @@
 import { board, type Board } from './hex.ts'
 import type { Role, Starter } from '../content/catalog.ts'
+import type { Report } from './report.ts'
 import type { Point } from './geometry.ts'
 import { HP, type Clock, type Side, type Result } from './rules.ts'
 import { config, version } from '../content/config.ts'
@@ -22,6 +23,7 @@ export type Projectile = Point & {
 }
 export type Meteor = Point & {source:number, due:number, radius:number, damage:number}
 export type Battle = {
+  report?:Report
   clock?:Clock
   hex:Board
   shots:Projectile[], meteors:Meteor[],
@@ -29,7 +31,10 @@ export type Battle = {
   initial:Record<Side,number>, events:BattleEvent[]
 }
 export type Hit = {source:Unit, target:Unit, raw:number}
-export type Effects = {hits:Hit[], healing:Map<number,number>, births:Unit[]}
+export type Effects = {
+  hits:Hit[], healing:Map<number,number>, births:Unit[]
+  healers?:Map<number,{id:number,ticks:number}[]>
+}
 
 export function unit(id:number,side:Side,role:Role,p:Point,owner=0):Unit {
   const c=config[role]

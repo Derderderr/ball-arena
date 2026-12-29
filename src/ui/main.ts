@@ -1,15 +1,18 @@
+import { saveSandbox } from './replays.ts'
 import { matchScreen } from './match.ts'
 import { pickCell } from '../rendering/hex.ts'
 import { Participation } from './hex.ts'
 import { unlock, silence, hear, playSound } from './sound.ts'
 import { t } from '../i18n/text.ts'
-import { teamLimit, version } from '../content/config.ts'
+import { deploymentCapacity } from '../simulation/hex.ts'
+import { version } from '../content/config.ts'
 import { settings } from './settings.ts'
 import { editor } from './editor.ts'
 import { scenes } from '../debug/scenes.ts'
 import { Playback } from '../debug/playback.ts'
 import { begin, totals, type BattleEvent } from '../simulation/model.ts'
-import { step } from '../simulation/battle.ts'
+import { track } from '../simulation/report.ts'
+import { diagnostics } from './diagnostics.ts'
 import { HZ, LIMIT, OVERTIME } from '../simulation/rules.ts'
 import { draw } from '../rendering/arena.ts'
 
@@ -29,10 +32,11 @@ el('version').textContent=t('sandbox',{version:version.contentVersion})
 
 let stats=new Participation()
 let scene=scenes.hexRoster
-let b=begin(scene), clock=new Playback()
+let b=track(begin(scene)), clock=new Playback()
 let recent:BattleEvent[]=[]
 let hover=-1, tail=0
 let running=false, last=0, frames=0, measured=0
+const debug=diagnostics(()=>b,render)
 function collect() {
   hear(b)
   stats.observe(b)
@@ -42,7 +46,9 @@ function collect() {
 function render() {
   // Let the last hit fade without advancing combat or mutating replay events.
   const events=tail?recent.filter(e=>b.step+tail-e.step<24).map(e=>({...e,step:e.step-tail})):recent
-  draw(ctx,b,events,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked,hover,[],labGrid.checked)
+  const overlay=debug.overlay()
+  draw(ctx,b,events,bars.checked,collision.checked,lines.checked,reduced.checked,assist.checked,soft.checked,numbers.checked,hover,overlay?.id?[overlay.id]:[],labGrid.checked,overlay)
+  debug.show(b,running)
   el('court').classList.toggle('storm', b.step>OVERTIME || (b.step===OVERTIME && !b.result))
   document.querySelector('main')!.classList.toggle('assist',assist.checked)
   for(const side of ['left','right'] as const) {
@@ -54,15 +60,21 @@ function render() {
   }
   el('time').textContent=t('time',{seconds:(b.step/HZ).toFixed(2)})
   el('status').textContent=t(b.result?'ended':!running&&!b.step?'ready':b.step>=LIMIT-5*HZ?'near':b.step>=OVERTIME?'overtime':running?'live':b.step?'paused':'ready')
-  el('result').hidden=!b.result
+  el('saveLabReplay').hidden=el('result').hidden=!b.result
   el('result').textContent=b.result?t(b.result):''
   play.textContent=t(running?'pause':b.result?'replay':b.step?'resume':'start')
   next.disabled=running || !!b.result
   const locked=running || b.step>0
   el<HTMLFieldSetElement>('setup').disabled=locked
-  el('editNote').textContent=locked?t('editNote'):t('limit',{max:teamLimit})
+  el('editNote').textContent=locked?t('editNote'):t('limit',{max:deploymentCapacity()})
   stats.show(b)
-  canvas.style.cursor=locked?'default':'grab'
+  canvas.style.cursor=locked?'pointer':'grab'
+}
+canvas.onclick=e=>{
+  if(!running && !b.step) return
+  const id=pickCell(canvas.getBoundingClientRect(),e.clientX,e.clientY)?.id
+  const u=b.units.find(u=>u.hp && b.hex.cell[u.id]===id)
+  if(u) debug.choose(u.id)
 }
 canvas.onpointermove=e=>{
   if(running||b.step) return
@@ -72,10 +84,13 @@ canvas.onpointermove=e=>{
 canvas.onpointerleave=()=>{if(hover!==-1){hover=-1;render()}}
 function reset() {
   hover=-1
+  el('labSaved').textContent=''
+  el<HTMLButtonElement>('saveLabReplay').disabled=false
   tail=0
   silence()
   running=false
-  b=begin(scene)
+  b=track(begin(scene))
+  debug.reset()
   stats=new Participation()
   recent=[]
   clock=new Playback()
@@ -90,7 +105,7 @@ play.onclick=()=>{
   render()
 }
 el('reset').onclick=reset
-next.onclick=()=>{unlock();step(b);collect();playSound();render()}
+next.onclick=()=>{unlock();debug.advance(b);collect();playSound();render()}
 for(const toggle of [bars,lines,collision,reduced,assist,soft,numbers,labGrid]) toggle.onchange=()=>{playSound('tap');render()}
 function loop(now:number) {
   if(el('lab').hidden) {
@@ -99,7 +114,7 @@ function loop(now:number) {
     return
   }
   if(running) {
-    clock.advance(b,Math.max(0,now-last),Number(speed.value),collect)
+    clock.advance(b,Math.max(0,now-last),Number(speed.value),collect,debug.advance)
     playSound()
     render()
   } else if(b.result && tail<24) {
@@ -118,6 +133,11 @@ function loop(now:number) {
 const openSettings=settings(()=>{
   if(running) {running=false;silence();render()}
 },width=>refit(width))
+el('saveLabReplay').onclick=()=>{
+  if(!b.result) return
+  saveSandbox(scene,b,openSettings.snapshot())
+  el<HTMLButtonElement>('saveLabReplay').disabled=true
+}
 const refit=editor(canvas,s=>{scene=s;reset()},role=>openSettings(role))
 const updateMatch=matchScreen(()=>{
   openSettings.restore()

@@ -446,7 +446,38 @@ test('P01, P17 • lobby demo, exit, guided battle and replay start clean local 
   click('leaveGame')
   click('abandon')
   assert.equal(get('beginLesson').textContent,en.learnAgain)
+  click('openReplays')
+  assert.equal(get('replayGroups').children.length,0)
+  click('closeLibrary')
   click('beginLesson')
   assert.equal(get('lessonTitle').textContent,en.guideInspect)
   assert.equal(balance(get),'1,000')
+})
+
+test('G40 • tabs rerank without changing selection and summons have their own row and a share',async()=>{
+  const {get,tick}=await openSample('dist/ball-arena.html',undefined,'match',2)
+  get('beginMatch').click()
+  tick(23100)
+  get('showDamage').click()
+  const list=get('damageList')
+  list.children[1].click()
+  const selected=get('cardName').textContent
+  tick(64000)
+  const totals=[]
+  for(const id of ['statHealing','statTaken','statDamage']) {
+    get(id).click()
+    assert.equal(get('cardName').textContent,selected)
+    assert.ok(list.children.some(row=>row.title.includes('Summoned Swordsman')))
+    const values=Array.from(list.children,row=>Number(row.children[2].children[1].textContent.replaceAll(',','')))
+    assert.deepEqual(values,values.slice().sort((a,b)=>b-a))
+    assert.ok(values[0]>0)
+    totals.push(values)
+  }
+  assert.notDeepEqual(totals[0],totals[1])
+  assert.notDeepEqual(totals[1],totals[2])
+  const owner=list.children.find(row=>row.title.includes('Summoner') && row.title.includes('Summons'))
+  assert.ok(owner)
+  assert.match(owner.children[2].children[0].style.background,/gradient/)
+  list.children.find(row=>row.title.includes('Summoned Swordsman')).click()
+  assert.match(get('lineageText').textContent,/Summoned by #\d+/)
 })

@@ -87,7 +87,7 @@ export function scoreboard() {
   }
 }
 
-export function finalBoard(v:Snapshot) {
+export function finalBoard(v:Snapshot,review:(round:number)=>void) {
   const sorted=[...v.players].sort((a,b)=>a.rank-b.rank)
   const winners=sorted.filter(p=>p.rank===1)
   el('champions').textContent=t(winners.length>1?'joint':'champion',{names:winners.map(p=>playerName(p.id)).join(' · ')})
@@ -102,10 +102,17 @@ export function finalBoard(v:Snapshot) {
     const row=node('tr')
     row.append(...cells.map(text=>node(tag,text)))
     table.append(row)
+    return row
   }
-  line([t('historyRound'),t('historyPick'),t('stake'),t('historyResult'),t('historyIncome'),t('historyNet'),t('historyBalance')],'th')
-  for(const h of v.history??[]) line([String(h.round),h.ticket?label(h.ticket.choice):t('skipBet'),
-    fmt(h.ticket?.amount??0),t(h.result),signed(h.income),signed(h.net),fmt(h.balance)])
+  line([t('historyRound'),t('historyPick'),t('stake'),t('historyResult'),t('historyIncome'),t('historyNet'),t('historyBalance'),t('replay')],'th')
+  for(const h of v.history??[]) {
+    const row=line([String(h.round),h.ticket?label(h.ticket.choice):t('skipBet'),
+      fmt(h.ticket?.amount??0),t(h.result),signed(h.income),signed(h.net),fmt(h.balance)])
+    const cell=node('td'),button=node('button',t('replay'))
+    button.onclick=()=>review(h.round)
+    cell.append(button)
+    row.append(cell)
+  }
   el('history').replaceChildren(table)
   ;(el('recap') as HTMLDetailsElement).open=false
   el('finalScreen').hidden=false

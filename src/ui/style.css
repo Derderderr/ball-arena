@@ -159,3 +159,56 @@ h3 { margin:6px 0; color:var(--side); font-size:13px }
 #hexStats:not([hidden]) { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 0; border-top:1px solid var(--line); font-size:13px }
 #hexStats span:first-child { color:var(--left) }
 #hexStats span:last-child { color:var(--right) }
+
+/* Sandbox diagnostics share the non-modal window handles with spectator stats. */
+#labDebug[aria-expanded=true] {color:var(--gold);border-color:#a87d40}
+#debugWindow {
+  position:fixed;z-index:8;top:3dvh;left:max(0px,calc(100% - 362px));width:min(344px,100%);height:min(662px,94dvh);
+  display:grid;grid-template-rows:36px 29px 38px minmax(0,1fr) 14px;
+  background:#151e2cf9;border:1px solid #53647d;border-radius:11px;box-shadow:0 12px 32px #04091288;
+  font-size:12px;font-variant-numeric:tabular-nums;overflow:hidden
+}
+#debugWindow :is(button,select,input) {padding:5px 7px;font-size:12px;min-width:0}
+#debugWindow button:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
+#dbgContent {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 10px}
+.dbgHead,.dbgClock,.dbgTabs,.dbgFilters,.dbgPager,.dbgToggles,#dbgTiming {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dbgHead {background:#223044;padding-right:6px}
+#dbgTitle {flex:1;padding:9px 12px;color:var(--gold);font-size:14px;cursor:grab;touch-action:none;user-select:none}
+#dbgTitle:active {cursor:grabbing}
+#debugWindow #dbgClose {background:none;border:0;font-size:18px}
+.dbgClock {padding:0 11px;color:var(--muted);font-size:11px}
+.dbgClock b {color:var(--ink)}
+.dbgTabs {padding:0 9px}
+.dbgTabs button,.dbgFilters select {flex:1}
+.dbgTabs button[aria-pressed=true] {color:var(--gold);border-color:#bc945c;background:#393332}
+#dbgUnit,#dbgMetric {width:100%}
+.dbgToggles {justify-content:start;gap:14px;margin:7px 0}
+#debugWindow label {font-size:12px}
+#debugWindow input[type=checkbox] {margin:0}
+.dbgNote {color:#b4c4da;line-height:1.45;font-size:11px;margin:4px 0}
+#dbgFields {display:grid;grid-template-columns:auto minmax(0,1fr);margin:7px 0;background:#111823;border-radius:7px;padding:6px 9px}
+#dbgFields dt,#dbgFields dd {margin:0;padding:2px 0}
+#dbgFields dt {color:var(--muted)}
+#dbgFields dd {text-align:right}
+#dbgTiming {border-top:1px solid var(--line);padding:6px 0;flex-wrap:wrap}
+#dbgStep {width:70px}
+#dbgReadout {color:var(--gold)}
+#dbgMean {color:var(--muted)}
+#debugWindow #dbgResize {
+  position:absolute;bottom:0;right:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;border:0;
+  background:linear-gradient(135deg,transparent 55%,#8797ae 56% 60%,transparent 61% 67%,#8797ae 68% 72%,transparent 73%)
+}
+#dbgBoard {display:flex;flex-direction:column}
+#debugWindow #dbgBoard button {
+  display:grid;grid-template-columns:45% 1fr minmax(6ch,auto);align-items:center;gap:6px;
+  width:100%;margin:2px 0;text-align:left;border:1px solid transparent;background:none
+}
+#debugWindow #dbgBoard button:hover {background:#26344a}
+#dbgBoard button span:first-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--side)}
+#dbgBoard .fallen span:first-child {opacity:.65;text-decoration:line-through}
+#dbgBoard b {text-align:right}
+#dbgBoard i {display:block;height:6px;background:currentColor;color:var(--side);border-radius:2px}
+.dbgPager {margin:8px 0}
+.dbgEntry {display:grid;grid-template-columns:7ch 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.dbgEntry span:first-child {color:var(--gold);font-size:11px}
+@media(max-width:600px) {#lab>header {flex-wrap:wrap;gap:6px}}

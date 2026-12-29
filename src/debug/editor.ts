@@ -1,11 +1,12 @@
-import { config, teamLimit } from '../content/config.ts'
+import { config } from '../content/config.ts'
 import type { Starter } from '../content/catalog.ts'
 import type { Scene,Spawn } from '../simulation/model.ts'
 import type { Side } from '../simulation/rules.ts'
-import { cells,columns,rows,makeCells,nearest } from '../simulation/hex.ts'
+import { cells,columns,rows,deploymentCapacity,deploymentColumns,makeCells,nearest } from '../simulation/hex.ts'
 
 export function allowed(side:Side,col:number,width=columns) {
-  return side==='left'?col<width*.4:col>=width*.6
+  const depth=deploymentColumns(width)
+  return side==='left'?col<depth:col>=width-depth
 }
 
 export function adjust(scene:Scene,side:Side,role:Starter,delta:1|-1) {
@@ -16,9 +17,9 @@ export function adjust(scene:Scene,side:Side,role:Starter,delta:1|-1) {
     scene.roster.splice(scene.roster.indexOf(last),1)
     return true
   }
-  if(team.length>=teamLimit) return false
+  if(team.length>=deploymentCapacity()) return false
   const busy=new Set(scene.roster.map(nearest))
-  const rank=columns*.4-1-(config[role].weapon.kind==='shot'?3:0)
+  const rank=deploymentColumns()-1-(config[role].weapon.kind==='shot'?3:0)
   const col=side==='left'?rank:columns-1-rank
   const score=(p:typeof cells[number])=>Math.abs(p.col-col)*3+Math.abs(p.row-(rows-1)/2)
   const tile=cells.filter(p=>allowed(side,p.col)&&!busy.has(p.id))

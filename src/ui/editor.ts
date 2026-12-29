@@ -4,8 +4,8 @@ import { t } from '../i18n/text.ts'
 import { describe } from '../content/describe.ts'
 import { starters } from '../content/catalog.ts'
 import { pickCell } from '../rendering/hex.ts'
-import { config,teamLimit } from '../content/config.ts'
-import { columns } from '../simulation/hex.ts'
+import { config } from '../content/config.ts'
+import { columns, deploymentCapacity } from '../simulation/hex.ts'
 import { type Scene,type Spawn } from '../simulation/model.ts'
 import { adjust,relocate,fitScene } from '../debug/editor.ts'
 import { scenes as options } from '../debug/scenes.ts'
@@ -83,10 +83,11 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
     seed.value=String(scene.seed)
     preset.value=active??'custom'
     get('tip').textContent=t('editHint')
+    const capacity=deploymentCapacity()
     for(const side of ['left','right'] as const) {
       const container=get(side+'Team')
       const team=scene.roster.filter(p=>p.side===side)
-      get(side+'Size').textContent=t('size',{count:team.length,max:teamLimit})
+      get(side+'Size').textContent=t('size',{count:team.length,max:capacity})
       container.replaceChildren()
       for(const role of starters) {
         const row=document.createElement('div')
@@ -107,7 +108,7 @@ export function editor(canvas:HTMLCanvasElement,change:(s:Scene)=>void,showCard:
           const button=document.createElement('button')
           button.textContent=delta===1?'+':'−'
           button.setAttribute('aria-label',t(delta===1?'add':'remove',{name:t(role)}))
-          button.disabled=delta===1?team.length>=teamLimit:!amount
+          button.disabled=delta===1?team.length>=capacity:!amount
           button.onclick=()=>{
             if(!adjust(scene,side,role,delta)) {
               status.textContent=t('tooDense')
