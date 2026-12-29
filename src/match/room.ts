@@ -129,7 +129,16 @@ export class LocalMatch {
     this.#enter('settlement',at,this.#rules.settlementMs)
     this.#bots?.learn(this.view(1).players)
   }
-  advance(now:number) {
+  get phase() { return this.#phase }
+  #between=false
+  get betweenRounds() { return this.#between }
+  // An empty online table can close after settlement without opening the next roster.
+  closeSettled() {
+    if(this.#phase!=='settlement') throw Error('Unsettled round')
+    this.#between=false
+    this.#enter('final',this.#now)
+  }
+  advance(now:number,holdNext=false) {
     if(!Number.isFinite(now) || now<this.#now) throw RangeError('Invalid match time')
     // Process every due decision before crossing its phase boundary, even on a long frame.
     while(true) {
@@ -139,7 +148,12 @@ export class LocalMatch {
         for(const input of this.#bots.act(id,this.view(id))) this.#apply(id,input)
       }
       if(now<this.#end) break
-      const at=this.#end
+      if(this.#phase==='settlement' && this.#index+1<roundCount && holdNext) {
+        this.#between=true
+        break
+      }
+      const at=this.#between?now:this.#end
+      this.#between=false
       switch(this.#phase) {
         case 'public':
           this.#bots?.remember(this.view(1).players)
@@ -208,6 +222,7 @@ export class LocalMatch {
     const me=this.#players[id]
     if(!me) throw RangeError('Invalid seat')
     const phase=this.#phase
+    const remaining=Math.max(0,this.#end-this.#now)
     const editable=this.#editable(), settled=phase==='settlement' || phase==='final'
     const revealed=!editable && phase!=='failed'
     const {publicMs,hiddenMs,revealMs}=this.#rules
@@ -229,8 +244,8 @@ export class LocalMatch {
       roster:this.#plans[this.#index].scene.roster,
       income:this.#index?this.#rules.income:0,
       lockInMs:editable?this.#end-this.#now+(phase==='public'?this.#rules.hiddenMs:0):null,
-      phaseFraction:editable || phase==='reveal' || phase==='settlement'?(this.#end-this.#now)/(this.#end-this.#start):null,
-      remainingMs:editable || phase==='reveal' || phase==='settlement'?this.#end-this.#now:null,
+      phaseFraction:editable || phase==='reveal' || phase==='settlement'?remaining/(this.#end-this.#start):null,
+      remainingMs:editable || phase==='reveal' || phase==='settlement'?remaining:null,
       battleStep:phase==='battle'?this.#visibleStep():null,
       draft:editable?me.draft:null,
       preview:own && !settled?payout(own)-own.amount:null,

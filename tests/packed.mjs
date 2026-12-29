@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createContext,SourceTextModule } from 'node:vm'
 
-export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage,location) {
+export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage,location,WebSocket) {
   const html=readFileSync(path,'utf8')
   const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
   const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
@@ -41,10 +41,12 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
     assert.equal(y,-25)
     draws++
   }
-  const env=createContext({window:{innerWidth:1280,innerHeight:720,addEventListener(){}},AudioContext,localStorage,location,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+  let interval
+  const env=createContext({WebSocket,window:{innerWidth:1280,innerHeight:720,addEventListener(){},
+    setInterval:fn=>{interval=fn},clearInterval:()=>{interval=undefined}},AudioContext,localStorage,location,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
     ...(seed===undefined?{}:{crypto:{getRandomValues:values=>values.fill(seed)}}),
     Option:class {constructor(text,value){this.text=text;this.value=value}},
-    document:{querySelector:()=>canvas,getElementById:get,createElement:element}})
+    document:{createTextNode:text=>({textContent:text}),querySelector:()=>canvas,getElementById:get,createElement:element}})
   const cache=new Map()
   const main=new SourceTextModule(entry,{context:env})
   await main.link(name=>{
@@ -58,5 +60,5 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   await main.evaluate()
   if(mode==="sandbox") get("toLab").click()
   if(mode!=="online") assert.ok(draws>=4)
-  return {get,canvas,downloads,tick:time=>{now=time;tick(time)}}
+  return {get,canvas,downloads,poll:time=>{now=time;interval?.()},tick:time=>{now=time;tick(time)}}
 }

@@ -28,13 +28,13 @@ export function predictions(send:(action:Edit)=>void) {
   })
   el('skipBet').onclick=()=>send({type:'skip'})
   let key='',warned=false,round=0
-  return (v:Snapshot|null)=>{
+  return (v:Snapshot|null,restored=false,restoredPercent?:number)=>{
     const d=v?.draft,phase=v?.phase
     const reveal=phase==='reveal'||phase==='waiting'
     const me=v?.players[self],ticket=me?.ticket
     const warning=v?.phase==='hidden' && (v.remainingMs??Infinity)<=5000 && !d?.skipped && !!me?.balance && v.preview===null
     const next=JSON.stringify([phase,v?.round,d,warning,selected,v?.players.map(p=>p.choice)])
-    if(next===key) return
+    if(next===key && !restored) return
     key=next
     if(round!==(v?.round??0)) {
       round=v?.round??0;warned=false
@@ -69,6 +69,7 @@ export function predictions(send:(action:Edit)=>void) {
     }
     if(warning && !warned) {warned=true;playSound('tap')}
     const enabled=!!d.choice && !!me.balance
+    if(restored && me.balance) selected=restoredPercent??Math.min(100,Math.round(100*d.amount/me.balance))
     if(!d.amount) selected=0
     slider.disabled=!enabled
     slider.value=String(selected)

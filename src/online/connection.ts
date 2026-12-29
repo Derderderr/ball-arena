@@ -1,0 +1,120 @@
+import type { Key } from '../i18n/text.ts'
+
+const identity='ball-arena.guest.v1',key='ball-arena.seat.v1'
+type Seat={game:string,token:string}
+type Hooks<T>={
+  receive:(packet:T)=>void
+  pause:(elapsed:number)=>void
+  stop:(reason:Key)=>void
+}
+
+function saved():Seat|undefined {
+  const s=JSON.parse(localStorage.getItem(key)??'null')
+  if(typeof s?.game==='string' && typeof s.token==='string') return s
+}
+
+// Each page keeps its own credentials while retrying. Never adopt a replacement
+// token from another tab unless the user explicitly returns to the lobby.
+export function connection<T>(hooks:Hooks<T>) {
+  let ws:WebSocket|undefined,seat:Seat|undefined
+  let guest='',owner='',retry=false,pausedAt:number|undefined
+  let retryAt=Infinity,timeout=Infinity,timer:number|undefined
+  let joining:object|undefined,stream=false
+
+  function send(data:object) {
+    if(ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,game:seat?.game}))
+  }
+  function forget() {
+    try {
+      if(seat && saved()?.token===seat.token) localStorage.removeItem(key)
+    } catch { /* Site storage was disabled after joining. */ }
+  }
+  function stop() {
+    window.clearInterval(timer)
+    const old=ws
+    ws=undefined
+    old?.close()
+  }
+  function pause(now:number) {
+    pausedAt??=now
+    hooks.pause(now-pausedAt)
+  }
+  function lost(now:number) {
+    const old=ws
+    ws=undefined
+    old?.close()
+    timeout=Infinity
+    stream=false
+    if(!seat) {
+      stop()
+      return hooks.stop('roomUnavailable')
+    }
+    pause(now)
+    retryAt=now+800
+  }
+  function open() {
+    const old=ws
+    const socket=ws=new WebSocket('ws://'+location.host+'/play')
+    old?.close()
+    retryAt=Infinity
+    timeout=performance.now()+5000
+    socket.onopen=()=>{
+      if(ws!==socket) return
+      send(seat?{type:'resume',guest,owner,token:seat.token,retry}:{type:'join',guest,owner,...joining})
+    }
+    socket.onmessage=e=>{
+      if(ws!==socket) return
+      const data=JSON.parse(e.data)
+      if(seat && data.game!==seat.game) return
+      if(data.type==='grant') {
+        seat={game:data.game,token:data.token}
+        retry=true
+        try {localStorage.setItem(key,JSON.stringify(seat))} catch { /* Retry in this page. */ }
+        return
+      }
+      if(data.type==='state' || data.type==='lobby' || data.type==='offer') {
+        pausedAt=undefined
+        stream=data.type==='state'
+        timeout=stream?performance.now()+2000:Infinity
+      }
+      hooks.receive(data)
+    }
+    socket.onclose=e=>{
+      if(ws!==socket) return
+      const reasons:Record<number,Key>={4001:'roomBusy',4002:'roomMoved',4003:'roomLeft',4004:'roomLost'}
+      const reason=reasons[e.code]
+      if(!reason) return lost(performance.now())
+      stop()
+      if(e.code===4003 || e.code===4004) forget()
+      hooks.stop(reason)
+    }
+  }
+  function begin(profile?:object) {
+    pausedAt=undefined
+    stream=false
+    try {
+      seat=saved()
+      if(!seat && !profile) return
+      guest=localStorage.getItem(identity) || crypto.randomUUID()
+      localStorage.setItem(identity,guest)
+      owner=crypto.randomUUID()
+    } catch {
+      if(profile) hooks.stop('roomStorage')
+      return
+    }
+    joining=profile
+    retry=false
+    open()
+    timer=window.setInterval(()=>{
+      const now=performance.now()
+      if(stream && now>=timeout-1000) pause(timeout-2000)
+      if(now>=timeout) lost(now)
+      if(pausedAt!==undefined) pause(now)
+      if(now>=retryAt) open()
+    },100)
+    return true
+  }
+  window.addEventListener('pagehide',stop)
+  window.addEventListener('pageshow',e=>{if(e.persisted) location.reload()})
+  return {begin,send,stop,forget,open}
+}

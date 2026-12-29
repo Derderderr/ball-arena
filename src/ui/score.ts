@@ -35,6 +35,7 @@ function identity(p:Seat) {
   if(p.id===self) tag.append(node('small',t('you')))
   return tag
 }
+export type Presence='online'|'offline'|'left'
 export function scoreboard() {
   const balances=Array<number>(8).fill(1000)
   const rows=names.map((_,id)=>{
@@ -46,7 +47,8 @@ export function scoreboard() {
     return {row,position,title,money,info}
   })
   let key='',since=0,from=balances.slice(),lastRole=player.role
-  return (v:Snapshot|null,now:number)=>{
+  const badges:(Presence|undefined)[]=[]
+  return (v:Snapshot|null,now:number,presence?:Presence[],restored=false)=>{
     const players=v?.players??names.map((_,id):Seat=>({id,bot:id>0,balance:1000,hits:0,rank:1}))
     if(lastRole!==player.role) {
       rows.forEach(({row,position,title,money,info},id)=>row.replaceChildren(position,avatar(id),title,money,info))
@@ -55,7 +57,7 @@ export function scoreboard() {
     const next=player.name+'/'+(v?.round??0)+'/'+(v?.phase??'')+'/'+players.map(p=>p.choice??'').join(',')
     if(next!==key) {
       key=next;from=balances.slice()
-      since=v?.phase==='settlement'?now:-10000
+      since=!restored && v?.phase==='settlement'?now:-10000
       const sorted=[...players].sort((a,b)=>a.rank-b.rank)
       for(const [i,p] of sorted.entries()) {
         const {row,title,position,info}=rows[p.id]
@@ -63,6 +65,7 @@ export function scoreboard() {
         if(title.title!==playerName(p.id)) {
           title.title=playerName(p.id)
           title.replaceChildren(identity(p))
+          badges[p.id]=undefined
         }
         position.textContent=t('rank',{rank:p.rank})
         const ticket=p.ticket
@@ -84,6 +87,19 @@ export function scoreboard() {
         else info.textContent=p.choice?label(p.choice):''
         balances[p.id]=p.balance
       }
+    }
+    if(presence) for(const [id,status] of presence.entries()) {
+      if(badges[id]===status) continue
+      const {title}=rows[id]
+      badges[id]=status
+      title.replaceChildren()
+      if(status!=='online') {
+        const badge=node('i',status==='left'?'↪':'◌','presence '+status)
+        badge.title=t(status==='left'?'seatLeft':'seatAway')
+        badge.setAttribute('aria-label',badge.title)
+        title.append(badge)
+      }
+      title.append(identity(players[id]))
     }
     const f=input('lowMotion').checked?1:Math.min(1,(now-since)/600)
     for(const p of players) {

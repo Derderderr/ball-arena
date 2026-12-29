@@ -28,3 +28,12 @@
 #startHelp {line-height:1.6;font-size:14px}
 #startHelp code {display:block;padding:10px 14px;background:#101927;color:var(--gold);border-radius:6px;user-select:all}
 #startHelp a {color:#9ccaff}
+#lobbyActions {display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#connecting {position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:150;
+  background:#182337;color:var(--gold);border:1px solid var(--rim);border-radius:9px;padding:8px 16px}
+#reconnect {position:fixed;inset:0;z-index:160;display:grid;place-items:center;background:#070c158c}
+#reconnect>div {max-width:min(92vw,400px);padding:22px;background:#182337;border:1px solid var(--rim);border-radius:14px}
+#reconnect p {line-height:1.5;color:#bbc6da}
+#reconnect button {padding:9px 14px}
+#game .presence {color:var(--gold);font-size:14px;margin-right:4px;font-style:normal}
+#game .presence.left {color:#aab8cd}

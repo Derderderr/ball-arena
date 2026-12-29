@@ -2,6 +2,73 @@ import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import { Table } from './table.mjs'
 
+const identifier=value=>typeof value==='string' && /^[a-f0-9-]{36}$/.test(value)
+
+// Routing uses the current table only. Old sockets never keep a finished simulation alive.
+export class Hall {
+  constructor(table=new Table()) {
+    this.table=table
+    this.history=new Map()
+    this.offers=new WeakMap()
+  }
+  retire() {
+    const table=this.table
+    if(!table.finished) return
+    if(table.expires) this.history.set(table.id,table.results())
+    this.table=new Table()
+  }
+  tick(now) {
+    for(const [game,result] of this.history) if(now>=result.expires) this.history.delete(game)
+    this.table.tick(now)
+    this.retire()
+  }
+  disconnect(client,now) {
+    this.table.leave(client,now)
+    this.retire()
+  }
+  receive(client,msg,now) {
+    const table=this.table
+    if(table.clients.has(client)) {
+      table.receive(client,msg,now)
+      this.retire()
+      return
+    }
+    if(msg?.type==='takeover') {
+      const offer=this.offers.get(client)
+      this.offers.delete(client)
+      if(!offer || msg.game!==offer.game) return client.close(4004)
+      msg={...offer,confirm:true}
+    } else if(msg?.type==='resume') msg={...msg,confirm:false}
+    else if(msg?.type==='join' && identifier(msg.guest) && identifier(msg.owner)) {
+      if(!table.join(client,msg)) client.close(4001)
+      return
+    } else return client.close(4004)
+    if(!identifier(msg.owner) || !identifier(msg.guest) || !identifier(msg.token)) return client.close(4004)
+    if(msg.game===table.id) {
+      const status=table.resume(client,msg,now,msg.confirm)
+      this.retire()
+      if(status==='offer') this.offers.set(client,msg)
+      if(status==='joined' || status==='offer') return
+      if(status==='moved') return client.close(4002)
+    }
+    const result=this.history.get(msg.game)
+    const record=result?.records.get(msg.token)
+    if(!record || record.guest!==msg.guest || now>=result.expires) return client.close(4004)
+    for(const raw of record.messages) client.send(raw)
+    client.close(1000)
+  }
+}
+
+export function checkHeartbeat(heartbeat,hall,now) {
+  for(const [client,last] of heartbeat) {
+    if(now-last>=9000) {
+      heartbeat.delete(client)
+      hall.disconnect(client,now)
+      client.terminate()
+    } else if(client.readyState===client.OPEN) client.ping()
+  }
+}
+
 export function service(html,clock=()=>performance.now()) {
   const server=createServer((req,res)=>{
     if(req.method!=='GET' || req.url!=='/') return res.writeHead(404).end()
@@ -15,27 +82,32 @@ export function service(html,clock=()=>performance.now()) {
       return socket.destroy()
     sockets.handleUpgrade(req,socket,head,ws=>sockets.emit('connection',ws))
   })
-  let table=new Table()
+  const hall=new Hall()
+  const heartbeat=new Map()
   sockets.on('connection',client=>{
-    let joined
+    heartbeat.set(client,clock())
+    client.on('pong',()=>heartbeat.set(client,clock()))
     client.on('error',()=>client.terminate())
     client.on('message',(bytes,binary)=>{
+      if(client.readyState!==client.OPEN) return
       if(binary) return client.close(1003)
       let msg
       try {msg=JSON.parse(bytes.toString())} catch {return client.close(1007)}
-      if(joined) return joined.receive(client,msg,clock())
-      if(msg?.type!=='join' || !table.join(client,msg)) return client.close(4001)
-      joined=table
+      hall.receive(client,msg,clock())
     })
     client.on('close',()=>{
-      joined?.leave(client)
-      if(joined===table && !table.clients.size) table=new Table()
+      heartbeat.delete(client)
+      hall.disconnect(client,clock())
     })
   })
+  let pingAt=0
   const timer=setInterval(()=>{
-    if(!table.clients.size) return
-    table.tick(clock())
-    if(table.finished) table=new Table()
+    const now=clock()
+    if(now>=pingAt) {
+      pingAt=now+3000
+      checkHeartbeat(heartbeat,hall,now)
+    }
+    hall.tick(now)
   },100)
   server.once('close',()=>{clearInterval(timer);sockets.close()})
   return server

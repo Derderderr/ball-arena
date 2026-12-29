@@ -15,5 +15,17 @@
   <strong id="population"></strong>
   <div id="guests"></div>
   <button id="launch" class="primary" hidden>{{startTable}}</button>
-  <button id="retry" hidden>{{roomRetry}}</button>
+  <div id="lobbyActions" hidden>
+    <button id="takeover" class="primary" hidden>{{takeSeat}}</button>
+    <button id="leaveLobby" hidden>{{leaveRoom}}</button>
+    <button id="retry" hidden>{{roomRetry}}</button>
+  </div>
 </section>
+<div id="connecting" role="status" hidden>{{roomOffline}}</div>
+<div id="reconnect" role="dialog" aria-labelledby="connectionTitle" hidden>
+  <div><strong id="connectionTitle">{{roomOffline}}</strong>
+    <p>{{roomReconnecting}}</p>
+    <button id="tryNow" class="primary">{{tryNow}}</button>
+    <button id="goHome">{{roomRetry}}</button>
+  </div>
+</div>

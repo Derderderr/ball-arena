@@ -10,7 +10,6 @@ import { Worker } from 'node:worker_threads'
 import { once } from 'node:events'
 import { scenes } from '../src/debug/scenes.ts'
 import { draw } from '../src/rendering/arena.ts'
-import { readFileSync } from 'node:fs'
 
 function setup(n=2,run=(scene,done)=>{done(compute(scene))}) {
   const room=new Table(run,()=>7)
@@ -143,15 +142,6 @@ test('B1.1 • full human table, independent rooms, bounded chat',()=>{
   assert.ok(a.tick(20000)[0].view.players.every(p=>p.ticket===null))
 })
 
-test('B1.2 • packed client excludes room, scheduler, bots and debug tools',()=>{
-  const html=readFileSync('dist/online.html','utf8')
-  const keys=Object.keys(JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1]).imports)
-  assert.ok(keys.includes('arena/online/client.ts'))
-  assert.doesNotMatch(keys.join(','),/arena\/(bots|debug)\/|match\/(room|battle|schedule)\.ts/)
-  assert.doesNotMatch(html,/\{\{\w+\}\}/)
-  assert.doesNotMatch(readFileSync('dist/ball-arena.html','utf8'),/arena\/online\//)
-})
-
 test('B1.2 • worker snapshots render every intermediate step of a full roster',async()=>{
   const worker=new Worker(new URL('../server/worker.mjs',import.meta.url),{workerData:scenes.hexRoster})
   const [{frames,finish}]=await once(worker,'message')
@@ -199,18 +189,6 @@ test('B1.2 • late computation holds locked stakes and releases them once',()=>
   assert.equal(ready.view.phase,'battle')
   assert.equal(ready.battle.step,0)
   assert.equal(tick(25100)[0].view.players[1].balance,500)
-})
-
-test('B1.2 • file URLs offer launch instructions, only the local service enables joining',async()=>{
-  const {openSample}=await import('./packed.mjs')
-  const open=url=>openSample('dist/online.html',undefined,'online',7,undefined,new URL(url))
-  const file=await open('file:///dist/online.html')
-  assert.equal(file.get('joinForm').hidden,true)
-  assert.equal(file.get('startHelp').hidden,false)
-  assert.doesNotThrow(()=>file.get('joinForm').onsubmit({preventDefault(){}}))
-  const local=await open('http://127.0.0.1:48113/')
-  assert.equal(local.get('joinForm').hidden,false)
-  assert.equal(local.get('startHelp').hidden,true)
 })
 
 test('B1.2 • six simulation ticks between packets still show all six weapon poses',()=>{

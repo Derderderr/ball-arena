@@ -1,0 +1,370 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { Hall, checkHeartbeat } from '../server/service.mjs'
+import { Table } from '../server/table.mjs'
+import { compute } from '../server/frames.mjs'
+
+// A fixed 21s timeline for the examples in 001 §8.2. No game simulation in this stub.
+function result(seconds=21) {
+  const finish={step:seconds*60,result:'leftWin'}
+  const frames=Array.from({length:seconds*10+1},(_,i)=>JSON.stringify({step:i*6}))
+  return {finish,frames}
+}
+function socket() {
+  return {messages:[],send(raw){this.messages.push(JSON.parse(raw))},close(code){this.code=code},
+    get last(){return this.messages.at(-1)},get view(){return this.last.view}}
+}
+function setup(count=2,run=(_,done)=>done(result())) {
+  const table=new Table(run,()=>7)
+  const hall=new Hall(table)
+  const game=table.id
+  const join=()=>({type:'join',guest:randomUUID(),owner:randomUUID(),name:'Alias',role:'archer'})
+  const send=(c,msg,t)=>hall.receive(c,{game,...msg},3000+t)
+  const tick=t=>hall.tick(3000+t)
+  const drop=(c,t)=>hall.disconnect(c,3000+t)
+  const connect=(msg,t)=>{
+    const c=socket()
+    send(c,msg,t)
+    return c
+  }
+  const seats=Array.from({length:count},()=>{
+    const profile=join()
+    const c=connect(profile,-3000)
+    const {token}=c.messages[0]
+    return {c,profile,auth:{type:'resume',game,token,guest:profile.guest,owner:profile.owner,retry:true}}
+  })
+  const [a,b]=seats.map(p=>p.c)
+  const [aa,bb]=seats.map(p=>p.auth)
+  const edit=(c,seq,action,t,round=1)=>send(c,{type:'edit',seq,action,round},t)
+  const bet=(c,t=1,round=1)=>{
+    edit(c,1,{type:'pick',choice:'left'},t,round)
+    edit(c,2,{type:'percent',value:50},t+1,round)
+  }
+  const start=()=>{send(a,{type:'start'},-3000);tick(0)}
+  return {table,hall,game,join,tick,send,connect,drop,a,b,aa,bb,edit,bet,start}
+}
+
+test('N01 • lobby release, partial countdown resume, empty countdown cancellation',()=>{
+  const {hall,table,drop,a,b,aa,send,connect,tick}=setup()
+  drop(a,-2900)
+  assert.equal(b.last.self,0)
+  assert.equal(connect(aa,-2800).code,4004)
+  send(b,{type:'start'},-2700)
+  drop(b,-1)
+  assert.notEqual(hall.table,table)
+  assert.equal(table.room,undefined)
+  tick(1000)
+  assert.equal(hall.table.room,undefined)
+  const r=setup()
+  r.send(r.a,{type:'start'},-3000)
+  r.drop(r.b,-2000)
+  assert.equal(r.connect(r.bb,-1000).last.type,'chat')
+  r.drop(r.a,-500)
+  r.tick(0)
+  assert.equal(r.table.room.phase,'public')
+  assert.equal(r.table.room.view(0).players[0].bot,false)
+})
+
+test('N02–03 • hidden resume recovers accepted draft and bounded chat, including invalid input',()=>{
+  const {start,bet,edit,send,tick,connect,drop,a,b,aa}=setup()
+  start()
+  bet(a);bet(b,3)
+  drop(a,10)
+  for(let i=0;i<31;i++) send(b,{type:'chat',text:String(i)},100+i*610)
+  const back=connect(aa,19000)
+  assert.equal(back.messages.find(m=>m.type==='chat').lines[0].text,'1')
+  assert.equal(back.last.ack,2)
+  assert.equal(back.view.draft.amount,500)
+  assert.ok(back.view.players.every(p=>!('choice' in p) && !('ticket' in p)))
+  assert.ok(!JSON.stringify(b.messages).includes(aa.token))
+  edit(back,3,{type:'percent',value:0},19500)
+  drop(back,19501)
+  tick(20000)
+  assert.equal(b.view.players[0].ticket,null)
+  assert.equal(b.view.players[1].ticket.amount,500)
+})
+
+test('N04 • recover reveal, in-progress battle and settlement without replaying ledger',()=>{
+  const {start,bet,tick,connect,drop,a,aa}=setup()
+  start();bet(a);drop(a,9999)
+  const reveal=connect(aa,21000)
+  assert.equal(reveal.view.players[0].balance,1000)
+  assert.equal(reveal.view.players[0].ticket.amount,500)
+  drop(reveal,22999)
+  const battle=connect(aa,28000)
+  assert.equal(battle.view.players[0].balance,500)
+  assert.equal(battle.view.battleStep,300)
+  assert.equal(battle.last.battle.step,300)
+  assert.equal(battle.view.finish,null)
+  drop(battle,43000)
+  const settled=connect(aa,45500)
+  assert.equal(settled.view.remainingMs,3500)
+  assert.equal(settled.view.players[0].balance,1625)
+  assert.equal(settled.view.players[0].hits,1)
+  tick(49000)
+  assert.equal(settled.view.players[0].balance,1725)
+})
+
+test('N05 • explicit withdrawal before and exactly at lock, no bot substitution',()=>{
+  for(const t of [5000,19999,20000,27000]) {
+    const {start,bet,tick,connect,send,a,b,aa}=setup()
+    start();bet(a)
+    send(a,{type:'leave'},t)
+    assert.equal(a.code,4003)
+    assert.equal(connect(aa,t+1).code,4004)
+    tick(t+2)
+    assert.equal(b.last.presence[0],'left')
+    if(t===5000) assert.equal(b.view.players[0].choice,null)
+    if(t===19999) assert.ok(!('choice' in b.view.players[0]))
+    tick(49000)
+    assert.equal(b.view.players[0].balance,t<20000?1100:1725)
+    tick(69000)
+    assert.equal(b.view.players[0].ticket,null)
+    assert.equal(b.view.players[0].bot,false)
+  }
+})
+
+test('N06 • one live human keeps the room running past 60s',()=>{
+  const {start,drop,a,aa,b,connect,tick}=setup()
+  start();drop(a,1);tick(62000)
+  assert.equal(b.last.presence[0],'offline')
+  assert.equal(connect(aa,62001).view.round,2)
+  tick(62002)
+  assert.equal(b.last.presence[0],'online')
+})
+
+test('N07 • fourth round empty at 14s, resume at 55s or expire at exactly 74s',()=>{
+  for(const t of [55000,74000]) {
+    const {start,drop,a,b,aa,bb,connect,tick,table}=setup()
+    const at=3*49000
+    start();tick(at);drop(a,at+14000);drop(b,at+14000);tick(at+49000)
+    assert.equal(table.room.betweenRounds,true)
+    assert.equal(table.room.view(0).players[0].balance,1300)
+    const back=connect(aa,at+t)
+    if(t===55000) {
+      assert.equal(back.view.round,5)
+      assert.equal(back.view.remainingMs,10000)
+      assert.equal(connect(bb,at+t+1).view.players[0].balance,1400)
+      drop(back,at+t+2)
+    } else {
+      assert.equal(back.code,4004)
+      assert.equal(table.room.view(0).history.length,4)
+      assert.equal(table.room.phase,'final')
+    }
+  }
+})
+
+test('N08 • offline timeout does not fabricate a draw during long combat',()=>{
+  const {start,drop,a,aa,bet,connect,tick,table}=setup(1,(_,done)=>done(result(60)))
+  start();bet(a);drop(a,2000);tick(62000)
+  assert.equal(connect(aa,62000).code,4004)
+  assert.equal(table.room.phase,'battle')
+  tick(83000)
+  assert.equal(table.room.view(0).history.length,1)
+  assert.equal(table.room.view(0).players[0].balance,1625)
+})
+
+test('N09–10 • last explicit exit with and without a disconnected human, repeated grace',()=>{
+  for(const mixed of [false,true]) {
+    const {start,drop,a,b,aa,send,connect,tick,table}=setup()
+    start()
+    if(mixed) drop(a,44200)
+    else send(a,{type:'leave'},44200)
+    send(b,{type:'leave'},44300)
+    assert.equal(table.finished,!mixed)
+    if(!mixed) continue
+    tick(70000)
+    const back=connect(aa,80000)
+    assert.equal(back.view.round,2)
+    assert.equal(back.view.players[0].balance,1100)
+    drop(back,81000)
+    assert.equal(connect(aa,105000).view.round,2)
+  }
+  const r=setup(1)
+  r.start();r.bet(r.a);r.send(r.a,{type:'leave'},23000)
+  assert.equal(r.table.finished,false)
+  r.tick(44000)
+  assert.equal(r.table.room.view(0).players[0].balance,1625)
+  assert.equal(r.table.finished,true)
+})
+
+test('N11/13 • eighth round ends offline, 60s read-only result does not occupy new room',()=>{
+  const {start,drop,a,aa,connect,send,tick,game,join,hall}=setup(1)
+  start();drop(a,390000);tick(392000)
+  assert.notEqual(hall.table.id,game)
+  const next=connect({...join(),game:hall.table.id},392001)
+  assert.equal(next.last.type,'lobby')
+  const result=connect(aa,451999)
+  assert.equal(result.view.phase,'final')
+  assert.equal(result.view.history.length,8)
+  send(next,{type:'start'},451999)
+  assert.equal(hall.table.start,undefined)
+  assert.equal(connect(aa,452000).code,4004)
+  tick(452000)
+  assert.equal(hall.history.size,0)
+  const restart=new Hall()
+  const old=socket()
+  restart.receive(old,aa,0)
+  assert.equal(old.code,4004)
+})
+
+test('N17/A10 • preview is private, explicit takeover fences old actions, stale close and retries',()=>{
+  const {start,bet,edit,send,connect,tick,drop,aa,a,b,table}=setup()
+  start();bet(a)
+  const request={...aa,retry:false,owner:randomUUID(),confirm:true}
+  assert.equal(connect({...request,guest:randomUUID()},10000).code,4004)
+  const tab=connect(request,10001)
+  assert.equal(tab.last.type,'offer')
+  assert.deepEqual(Object.keys(tab.last).sort(),['balance','game','phase','round','type'])
+  assert.equal(table.clients.size,2)
+  const second=connect({...request,owner:randomUUID()},10002)
+  send(tab,{type:'takeover'},10003)
+  assert.equal(a.code,4002)
+  assert.equal(tab.view.draft.amount,500)
+  send(second,{type:'takeover'},10004)
+  assert.equal(second.code,4004)
+  edit(a,3,{type:'skip'},10005)
+  drop(a,10006)
+  assert.equal(connect(aa,10007).code,4004)
+  edit(tab,3,{type:'pick',choice:'right'},10008)
+  tick(20000)
+  assert.equal(b.view.players[0].ticket.choice,'right')
+  assert.equal(table.clients.size,2)
+})
+
+test('N18–19 • retry exact scene once and ignore late data from failed worker',()=>{
+  for(const success of [false,true]) {
+    const attempts=[]
+    const r=setup(1,(scene,done,fail)=>{attempts.push({scene,done,fail})})
+    r.start();r.bet(r.a);r.tick(23000)
+    assert.equal(r.a.view.phase,'waiting')
+    attempts[0].fail()
+    r.tick(24000)
+    assert.deepEqual(attempts[0].scene,attempts[1].scene)
+    attempts[0].done(result(60))
+    if(success) attempts[1].done(result())
+    else attempts[1].fail()
+    r.tick(25000)
+    assert.equal(attempts.length,2)
+    assert.equal(r.a.view.phase,success?'battle':'failed')
+    assert.equal(r.a.view.players[0].balance,success?500:1000)
+    if(!success) assert.deepEqual(r.a.view.history,[])
+  }
+})
+
+async function browser() {
+  const {openSample}=await import('./packed.mjs')
+  const data=new Map(),sockets=[]
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
+  class Socket {
+    static OPEN=1
+    readyState=1
+    out=[]
+    constructor(){sockets.push(this)}
+    send(raw){this.out.push(JSON.parse(raw))}
+    close(){this.readyState=3}
+    deliver(obj){this.onmessage({data:JSON.stringify(obj)})}
+    drop(code=1006){this.close();this.onclose({code})}
+  }
+  const url=new URL('http://127.0.0.1:48113/')
+  const open=()=>openSample('dist/online.html',undefined,'online',undefined,storage,url,Socket)
+  const page=await open()
+  page.get('joinForm').onsubmit({preventDefault(){}})
+  const ws=sockets[0]
+  ws.onopen()
+  const hall=new Hall(new Table((scene,done)=>{done(compute(scene))},()=>7))
+  const transport=ws=>({send:raw=>ws.deliver(JSON.parse(raw)),close:code=>ws.drop(code)})
+  const c=transport(ws)
+  hall.receive(c,ws.out.at(-1),0)
+  page.get('launch').click()
+  hall.receive(c,ws.out.at(-1),0)
+  hall.tick(3000)
+  return {open,page,hall,ws,c,sockets,transport}
+}
+
+test('N16 • packed client stops edits, shows timed recovery, rejects stale socket and restores locked value',async()=>{
+  const {page,hall,ws,c,sockets,transport}=await browser()
+  const get=page.get
+  get('pickLeft').click()
+  hall.receive(c,ws.out.at(-1),3200)
+  get('quickAmounts').children[1].click()
+  hall.receive(c,ws.out.at(-1),3300)
+  hall.tick(4000)
+  get('pickRight').click() // never delivered
+  hall.disconnect(c,4000)
+  ws.drop()
+  assert.equal(get('predictions').inert,true)
+  assert.equal(get('connecting').hidden,true)
+  page.poll(1000)
+  assert.equal(get('connecting').hidden,false)
+  page.poll(5000)
+  assert.equal(get('reconnect').hidden,false)
+  const back=sockets.at(-1)
+  back.onopen()
+  assert.equal(back.out.at(-1).retry,true)
+  hall.receive(transport(back),back.out.at(-1),24000)
+  assert.equal(get('reconnect').hidden,true)
+  assert.equal(get('message').disabled,false)
+  assert.equal(get('votesLeft').children.length>=1,true)
+  ws.drop(4002)
+  assert.equal(get('game').hidden,false)
+})
+
+test('N17 • packed tabs share one seat, transfer, restore slider, edit and leave with confirmation',async()=>{
+  const {page,open,hall,ws,c,sockets,transport}=await browser()
+  page.get('pickLeft').click()
+  hall.receive(c,ws.out.at(-1),3400)
+  page.get('quickAmounts').children[1].click()
+  hall.receive(c,ws.out.at(-1),3500)
+  hall.tick(4000)
+  const other=await open()
+  const tab=sockets.at(-1),d=transport(tab)
+  tab.onopen()
+  hall.receive(d,tab.out.at(-1),16000)
+  assert.equal(other.get('takeover').hidden,false)
+  assert.equal(ws.readyState,1)
+  other.get('takeover').click()
+  hall.receive(d,tab.out.at(-1),16100)
+  assert.equal(page.get('game').hidden,true)
+  assert.equal(other.get('fraction').value,'50')
+  assert.equal(other.get('votesLeft').children.length,0)
+  other.get('pickRight').click()
+  assert.equal(tab.out.at(-1).seq,3)
+  hall.receive(d,tab.out.at(-1),17000)
+  assert.equal(hall.table.room.view(0).draft.choice,'right')
+  other.get('leaveGame').click()
+  assert.equal(other.get('leavePrompt').open,true)
+  other.get('abandon').click()
+  hall.receive(d,tab.out.at(-1),18000)
+  assert.equal(other.get('game').hidden,true)
+  assert.equal(hall.table.room.view(0).draft.amount,0)
+})
+
+test('N16 • near lock shows immediate warning, return during outage does not submit leave',async()=>{
+  const {page,hall,ws}=await browser()
+  hall.tick(22500)
+  ws.drop()
+  assert.equal(page.get('connecting').hidden,false)
+  page.poll(5000)
+  page.get('goHome').click()
+  assert.equal(page.get('joinForm').hidden,false)
+  assert.ok(!ws.out.some(m=>m.type==='leave'))
+})
+
+test('N06 • heartbeat removes dead sockets once and starts grace only when the last human times out',()=>{
+  const {hall,start,a,b,table}=setup()
+  start()
+  let pings=0
+  for(const c of [a,b]) Object.assign(c,{ping(){pings++},terminate(){this.dead=true}})
+  const heartbeat=new Map([[a,3000],[b,6000]])
+  checkHeartbeat(heartbeat,hall,12000)
+  assert.equal(a.dead,true)
+  assert.equal(pings,1)
+  assert.equal(table.deadline,Infinity)
+  checkHeartbeat(heartbeat,hall,15000)
+  assert.equal(b.dead,true)
+  hall.disconnect(b,16000)
+  assert.equal(table.deadline,75000)
+  assert.equal(heartbeat.size,0)
+})
