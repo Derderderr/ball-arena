@@ -15,18 +15,42 @@ export class Hall {
     const table=this.table
     if(!table.finished) return
     if(table.expires) this.history.set(table.id,table.results())
-    this.table=new Table()
+    this.table=new Table(undefined,undefined,table.ledger)
+  }
+  guard(action,client) {
+    const table=this.table
+    if(!this.blocked) {
+      try { return action() } catch(error) {
+        if(!table.ledger?.broken) throw error
+        this.blocked=true
+        table.finished=true
+        table.cancel?.()
+        console.error('Ledger unavailable. Repair storage and restart.')
+        for(const socket of table.clients.keys()) socket.close(4005)
+        table.clients.clear()
+      }
+    }
+    client?.close(4005)
   }
   tick(now) {
+    this.guard(()=>this.update(now))
+  }
+  update(now) {
+    this.table.ledger?.cleanDue()
     for(const [game,result] of this.history) if(now>=result.expires) this.history.delete(game)
     this.table.tick(now)
     this.retire()
   }
   disconnect(client,now) {
-    this.table.leave(client,now)
-    this.retire()
+    this.guard(()=>{
+      this.table.leave(client,now)
+      this.retire()
+    })
   }
   receive(client,msg,now) {
+    this.guard(()=>this.route(client,msg,now),client)
+  }
+  route(client,msg,now) {
     const table=this.table
     if(table.clients.has(client)) {
       table.receive(client,msg,now)
@@ -69,7 +93,7 @@ export function checkHeartbeat(heartbeat,hall,now) {
   }
 }
 
-export function service(html,clock=()=>performance.now()) {
+export function service(html,clock=()=>performance.now(),ledger) {
   const server=createServer((req,res)=>{
     if(req.method!=='GET' || req.url!=='/') return res.writeHead(404).end()
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
@@ -82,7 +106,7 @@ export function service(html,clock=()=>performance.now()) {
       return socket.destroy()
     sockets.handleUpgrade(req,socket,head,ws=>sockets.emit('connection',ws))
   })
-  const hall=new Hall()
+  const hall=new Hall(new Table(undefined,undefined,ledger))
   const heartbeat=new Map()
   sockets.on('connection',client=>{
     heartbeat.set(client,clock())

@@ -285,6 +285,7 @@
   "settlement": "Round result",
   "final": "Final standings",
   "failed": "Battle unavailable",
+  "ledgerFailed": "Match storage unavailable. Play stopped. Please try again after the server restarts.",
   "failedHelp": "The battle could not start. No stake was taken for this round.",
   "stakePreview": "Stake {amount} · Net if correct +{net}",
   "allIn": "ALL IN",

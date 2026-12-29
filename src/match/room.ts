@@ -34,6 +34,7 @@ function highlight(players:Player[]) {
 // One instance per match. Time is monotonic milliseconds since the first preview.
 // Each transition owns its ledger action. No external result or balance writes.
 export class LocalMatch {
+  #record?: (round:number,phase:Phase,seats:object[])=>void
   #bots?:Bots
   #turns:{id:number,at:number}[]=[]
   #plans:Plan[]
@@ -53,7 +54,9 @@ export class LocalMatch {
   static withBots(seed:number,botSeed=Math.floor(stream(seed,-1)()*4294967296)) {
     return new LocalMatch(seed,{},prepare,new Bots(botSeed))
   }
-  constructor(seed:number,rules:Partial<Rules>={},runner:Prepare=prepare,bots?:Bots,humans=1) {
+  constructor(seed:number,rules:Partial<Rules>={},runner:Prepare=prepare,bots?:Bots,humans=1,
+    record?:(round:number,phase:Phase,seats:object[])=>void) {
+    this.#record=record
     if(!Number.isInteger(humans) || humans<1 || humans>8) throw RangeError('Invalid seats')
     this.#players=Array.from({length:8},(_,i)=>player(i,humans))
     this.#bots=bots
@@ -66,6 +69,17 @@ export class LocalMatch {
     this.#open(0)
   }
   #enter(phase:Phase,at:number,duration=Infinity) {
+    if(this.#record && phase!=='hidden' && phase!=='waiting') {
+      const seats=this.#players.map(p=>{
+        const {id,balance}=p
+        if(phase==='public') return {id,balance,bot:p.bot,income:this.#index?this.#rules.income:balance}
+        if(phase==='reveal') return {id,balance,ticket:p.ticket}
+        if(phase==='battle') return {id,balance,debit:p.ticket?.amount??0}
+        if(phase==='settlement') return {id,...p.history.at(-1)!}
+        return {id,balance}
+      })
+      this.#record(this.#index+1,phase,seats)
+    }
     this.#phase=phase
     this.#start=at
     this.#end=at+duration

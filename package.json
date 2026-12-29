@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc --noEmit && node --experimental-strip-types tools/build.mjs",
     "online": "tsc --noEmit && node --experimental-strip-types tools/online.mjs && node --experimental-strip-types server/main.mjs",
+    "ledger": "node --experimental-strip-types tools/ledger.mjs",
     "preview": "node tools/preview.mjs",
     "test": "npm run build && node --experimental-strip-types tools/online.mjs && node --experimental-vm-modules --experimental-strip-types --test tests/*.test.mjs",
     "test:base": "tsc --noEmit && node --experimental-strip-types tools/test.mjs",

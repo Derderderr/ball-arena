@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { starters } from '../src/content/catalog.ts'
+import { difference } from '../src/online/delta.ts'
 import { Bots } from '../src/bots/strategy.ts'
 import { LocalMatch } from '../src/match/room.ts'
 import { beginMatchBattle } from '../src/match/battle.ts'
@@ -23,9 +24,11 @@ function valid(action) {
 
 // Seats survive transport loss after the roster locks. Only clients in the map can act.
 export class Table {
-  constructor(launch=worker,seed=()=>randomBytes(4).readUInt32LE()) {
+  constructor(launch=worker,seed=()=>randomBytes(4).readUInt32LE(),ledger) {
+    this.ledger=ledger
     this.seed=seed
     this.launch=launch
+    this.streams=new WeakMap()
     this.clients=new Map()
     this.seats=[]
     this.chat=[]
@@ -56,6 +59,7 @@ export class Table {
     const guest=msg.guest??randomUUID()
     if(this.seats.some(p=>p.guest===guest)) return false
     const p={name,role:msg.role,ack:0,lastChat:-Infinity,guest,token:randomUUID(),owner:msg.owner,client}
+    if(msg.delta===1) this.streams.set(client,{})
     this.clients.set(client,p)
     this.seats.push(p)
     this.grant(client,p)
@@ -85,6 +89,7 @@ export class Table {
       this.clients.delete(p.client)
       p.client.close(4002)
     }
+    if(msg.delta===1) this.streams.set(client,{})
     this.clients.set(client,p)
     p.client=client
     this.deadline=Infinity
@@ -109,6 +114,10 @@ export class Table {
       return
     }
     if(!this.room) return
+    if(msg.type==='snapshot' && this.streams.has(client)) {
+      this.streams.set(client,{})
+      return
+    }
     if(msg.type==='chat') {
       const text=typeof msg.text==='string'?msg.text.trim():''
       if(!text || text.length>160 || now-seat.lastChat<600 || text===seat.lastText) return
@@ -142,7 +151,11 @@ export class Table {
   }
   advance(now) {
     if(!this.start || this.finished || now<this.start) return
-    this.room??=new LocalMatch(this.seed(),{},scene=>this.prepare(scene),new Bots(this.seed()),this.names.length)
+    if(!this.room) {
+      const seed=this.seed(),botSeed=this.seed()
+      const record=this.ledger?.writer(this.id,seed,botSeed)
+      this.room=new LocalMatch(seed,{},scene=>this.prepare(scene),new Bots(botSeed),this.names.length,record)
+    }
     this.room.advance(now-this.start,!this.clients.size)
     if(now>=this.deadline && this.room.phase==='settlement') this.room.closeSettled()
     const end=this.room.phase
@@ -158,7 +171,18 @@ export class Table {
     const presence=this.seats.map(s=>s.left?'left':s.client?'online':'offline')
     const percent=view.draft?.amount && view.round===p.round?p.percent:0
     const payload=JSON.stringify({type:'state',game:this.id,seq,ack:p.ack,percent,view,presence})
-    client.send(payload.slice(0,-1)+',"battle":'+visibleFrame(this.frames,view)+'}')
+    const raw=payload.slice(0,-1)+',"battle":'+visibleFrame(this.frames,view)+'}'
+    const stream=this.streams.get(client)
+    if(!stream) return client.send(raw)
+    // Diff only the exact per-connection JSON that could have gone on the wire.
+    const next=JSON.parse(raw),last=stream.last
+    stream.last=next
+    if(last && last.view.round===view.round && last.view.phase===view.phase && seq-stream.full<10) {
+      const delta=JSON.stringify({type:'delta',game:this.id,seq,base:last.seq,patch:difference(last,next)})
+      if(delta.length<raw.length) return client.send(delta)
+    }
+    stream.full=seq
+    client.send(raw)
   }
   countdown(client,now) {
     this.send(client,{type:'countdown',game:this.id,seconds:Math.ceil((this.start-now)/1000)})

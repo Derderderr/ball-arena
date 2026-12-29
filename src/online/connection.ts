@@ -1,3 +1,4 @@
+import { decoder } from './delta.ts'
 import type { Key } from '../i18n/text.ts'
 
 const identity='ball-arena.guest.v1',key='ball-arena.seat.v1'
@@ -60,12 +61,17 @@ export function connection<T>(hooks:Hooks<T>) {
     timeout=performance.now()+5000
     socket.onopen=()=>{
       if(ws!==socket) return
-      send(seat?{type:'resume',guest,owner,token:seat.token,retry}:{type:'join',guest,owner,...joining})
+      send(seat?{type:'resume',guest,owner,token:seat.token,retry,delta:1}:{type:'join',guest,owner,...joining,delta:1})
     }
+    const decode=decoder(()=>send({type:'snapshot'}))
     socket.onmessage=e=>{
       if(ws!==socket) return
-      const data=JSON.parse(e.data)
+      let data=JSON.parse(e.data)
       if(seat && data.game!==seat.game) return
+      if(data.type==='state' || data.type==='delta') {
+        data=decode(data)
+        if(!data) return
+      }
       if(data.type==='grant') {
         seat={game:data.game,token:data.token}
         retry=true
@@ -81,11 +87,11 @@ export function connection<T>(hooks:Hooks<T>) {
     }
     socket.onclose=e=>{
       if(ws!==socket) return
-      const reasons:Record<number,Key>={4001:'roomBusy',4002:'roomMoved',4003:'roomLeft',4004:'roomLost'}
+      const reasons:Record<number,Key>={4001:'roomBusy',4002:'roomMoved',4003:'roomLeft',4004:'roomLost',4005:'ledgerFailed'}
       const reason=reasons[e.code]
       if(!reason) return lost(performance.now())
       stop()
-      if(e.code===4003 || e.code===4004) forget()
+      if(e.code===4003 || e.code===4004 || e.code===4005) forget()
       hooks.stop(reason)
     }
   }

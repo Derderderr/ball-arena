@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 // Group names select a feature. A test file's short name selects just that file.
 const groups=new Map([
   ['base',['build','catalog','offline','online-build']],
-  ['online',['online','reconnect','match']],
+  ['online',['online','reconnect','ledger','match']],
   ['match',['match','schedule','bots']],
   ['ui',['match-ui','rendering','audio']],
   ['combat',['combat','flow','geometry','healer','hex','mana','melee','rules','skills','report']],
