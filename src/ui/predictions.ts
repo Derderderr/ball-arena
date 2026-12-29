@@ -2,7 +2,7 @@ import type { Choice, Edit } from '../match/prediction.ts'
 import { t } from '../i18n/text.ts'
 import { playSound } from './sound.ts'
 import { el, fmt, input, node } from './watch.ts'
-import { avatar, type Snapshot, signed, label, percent } from './score.ts'
+import { self, avatar, type Snapshot, signed, label, percent } from './score.ts'
 
 export function predictions(send:(action:Edit)=>void) {
   let selected=0
@@ -31,7 +31,7 @@ export function predictions(send:(action:Edit)=>void) {
   return (v:Snapshot|null)=>{
     const d=v?.draft,phase=v?.phase
     const reveal=phase==='reveal'||phase==='waiting'
-    const me=v?.players[0],ticket=me?.ticket
+    const me=v?.players[self],ticket=me?.ticket
     const warning=v?.phase==='hidden' && (v.remainingMs??Infinity)<=5000 && !d?.skipped && !!me?.balance && v.preview===null
     const next=JSON.stringify([phase,v?.round,d,warning,selected,v?.players.map(p=>p.choice)])
     if(next===key) return

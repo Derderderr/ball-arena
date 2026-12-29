@@ -7,8 +7,9 @@
   },
   "scripts": {
     "build": "tsc --noEmit && node --experimental-strip-types tools/build.mjs",
+    "online": "tsc --noEmit && node --experimental-strip-types tools/online.mjs && node --experimental-strip-types server/main.mjs",
     "preview": "node tools/preview.mjs",
-    "test": "npm run build && node --experimental-vm-modules --experimental-strip-types --test tests/*.test.mjs",
+    "test": "npm run build && node --experimental-strip-types tools/online.mjs && node --experimental-vm-modules --experimental-strip-types --test tests/*.test.mjs",
     "test:ui": "node --experimental-strip-types tools/build.mjs && node --experimental-vm-modules --experimental-strip-types --test tests/build.test.mjs tests/match-ui.test.mjs tests/replay.test.mjs tests/inspect.test.mjs tests/audio.test.mjs tests/rendering.test.mjs tests/balance.test.mjs tests/offline.test.mjs tests/workshop.test.mjs tests/mana.test.mjs",
     "check": "tsc --noEmit && node --experimental-strip-types tools/check.mjs",
     "batch": "node --experimental-strip-types tools/batch.mjs",
@@ -16,5 +17,8 @@
   },
   "devDependencies": {
     "typescript": "5.8.3"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
   }
 }

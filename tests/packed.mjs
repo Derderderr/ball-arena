@@ -4,14 +4,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createContext,SourceTextModule } from 'node:vm'
 
-export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage) {
+export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage,location) {
   const html=readFileSync(path,'utf8')
   const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
   const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
   const downloads=[]
   const controls=new Map()
   const element=()=>({
-    style:{},clientWidth:0,clientHeight:0,children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
+    style:{},after(){},clientWidth:0,clientHeight:0,children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
     click(){this.onclick?.()},showModal(){this.open=true},close(){this.open=false},reportValidity(){},
     getContext:()=>g,
     getBoundingClientRect:()=>({left:0,top:0,width:1920,height:870}),setPointerCapture(){},
@@ -41,7 +41,7 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
     assert.equal(y,-25)
     draws++
   }
-  const env=createContext({window:{innerWidth:1280,innerHeight:720,addEventListener(){}},AudioContext,localStorage,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+  const env=createContext({window:{innerWidth:1280,innerHeight:720,addEventListener(){}},AudioContext,localStorage,location,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
     ...(seed===undefined?{}:{crypto:{getRandomValues:values=>values.fill(seed)}}),
     Option:class {constructor(text,value){this.text=text;this.value=value}},
     document:{querySelector:()=>canvas,getElementById:get,createElement:element}})
@@ -57,6 +57,6 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   })
   await main.evaluate()
   if(mode==="sandbox") get("toLab").click()
-  assert.ok(draws>=4)
+  if(mode!=="online") assert.ok(draws>=4)
   return {get,canvas,downloads,tick:time=>{now=time;tick(time)}}
 }

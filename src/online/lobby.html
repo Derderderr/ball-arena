@@ -1,0 +1,19 @@
+<section id="lobby">
+  <span class="eyebrow">{{onlineRoom}}</span>
+  <h2>{{roomTitle}}</h2>
+  <p id="roomHint" role="status">{{roomTip}}</p>
+  <div id="startHelp">
+    <p>{{roomLaunch}}</p>
+    <code>npm run online</code>
+    <p>{{roomAddress}}</p>
+    <a href="http://127.0.0.1:48113/">http://127.0.0.1:48113/</a>
+  </div>
+  <form id="joinForm" hidden>
+    <label>{{nickname}}<input id="guest" maxlength="16" required autocomplete="off"></label>
+    <button class="primary">{{joinTable}}</button>
+  </form>
+  <strong id="population"></strong>
+  <div id="guests"></div>
+  <button id="launch" class="primary" hidden>{{startTable}}</button>
+  <button id="retry" hidden>{{roomRetry}}</button>
+</section>

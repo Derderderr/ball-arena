@@ -1,0 +1,30 @@
+#lobby {
+  width:min(470px,94%);margin:12vh auto 0;padding:30px;border:1px solid #455678;border-radius:16px;
+  background:linear-gradient(145deg,#26344b,#141c2a);box-shadow:0 18px 58px #070c1599,inset 0 2px #ffc26766
+}
+#lobby .eyebrow,#population,#chat summary {color:var(--gold)}
+#lobby h2 {font-size:32px;margin:8px 0}
+#roomHint {line-height:1.55;color:#bbc6da;margin:0 0 18px}
+#joinForm,#say,#guests>div {display:flex;align-items:center;gap:6px}
+#joinForm label {flex:1;min-width:0;flex-wrap:wrap}
+#joinForm {align-items:flex-end;flex-wrap:wrap}
+#guest,#message {font:inherit;min-width:0;width:100%;background:#101927;border:1px solid #41506c;border-radius:6px;color:var(--ink);padding:9px}
+#lobby button {padding:10px 16px}
+#lobby .primary {color:#302008;background:linear-gradient(#ffdb8d,#f6b857);font-weight:800}
+#guests>div {padding:4px 0;border-bottom:1px solid #ffffff14}
+#guests canvas {width:34px}
+#launch {width:100%;margin-top:14px}
+#chat {border-top:1px solid var(--rim);padding:6px 8px;flex:none}
+#chat summary {font-weight:750;cursor:pointer}
+#lines {height:clamp(66px,13vh,152px);overflow:auto;overflow-wrap:anywhere;font-size:12px;line-height:1.5;margin:5px 0}
+#lines strong {color:#99c2ec}
+#lines .mine {color:var(--accent)}
+#game #say button,#message {padding:6px}
+#game #standings {overflow:auto}
+#game #rankRows {min-height:336px}
+#game #openReplays,#game #toLab,#game #demoTag,#game #again {display:none}
+#game #sync {font-weight:650;color:var(--accent)}
+@media(max-height:740px) {#lines {height:62px} #game #rankRows {min-height:300px}}
+#startHelp {line-height:1.6;font-size:14px}
+#startHelp code {display:block;padding:10px 14px;background:#101927;color:var(--gold);border-radius:6px;user-select:all}
+#startHelp a {color:#9ccaff}

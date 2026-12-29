@@ -15,8 +15,8 @@ type Receipt=ReturnType<typeof settlePrediction>&Finish&{
   round:number,income:number,opening:number,ticket:Ticket|null,afterDebit:number,
   balance:number,hits:number,rank:number,previousRank:number
 }
-function player(id:number) {
-  return {id,bot:id!==0,balance:1000,hits:0,rank:1,draft:blank(),
+function player(id:number, humans:number) {
+  return {id,bot:id>=humans,balance:1000,hits:0,rank:1,draft:blank(),
     ticket:null as Ticket|null,history:[] as Receipt[]}
 }
 type Player=ReturnType<typeof player>
@@ -38,7 +38,7 @@ export class LocalMatch {
   #turns:{id:number,at:number}[]=[]
   #plans:Plan[]
   #rules:Rules
-  #players=Array.from({length:8},(_,i)=>player(i))
+  #players:Player[]
   #index=0
   #now=0
   #phase:Phase='public'
@@ -53,7 +53,9 @@ export class LocalMatch {
   static withBots(seed:number,botSeed=Math.floor(stream(seed,-1)()*4294967296)) {
     return new LocalMatch(seed,{},prepare,new Bots(botSeed))
   }
-  constructor(seed:number,rules:Partial<Rules>={},runner:Prepare=prepare,bots?:Bots) {
+  constructor(seed:number,rules:Partial<Rules>={},runner:Prepare=prepare,bots?:Bots,humans=1) {
+    if(!Number.isInteger(humans) || humans<1 || humans>8) throw RangeError('Invalid seats')
+    this.#players=Array.from({length:8},(_,i)=>player(i,humans))
     this.#bots=bots
     this.#rules={...defaults,...rules}
     for(const [key,n] of Object.entries(this.#rules)) {
@@ -67,7 +69,7 @@ export class LocalMatch {
     this.#phase=phase
     this.#start=at
     this.#end=at+duration
-    this.#turns=this.#bots && this.#editable()?this.#bots.times(at,duration):[]
+    this.#turns=this.#bots && this.#editable()?this.#bots.times(at,duration).filter(turn=>this.#players[turn.id].bot):[]
   }
   #open(at:number) {
     for(const p of this.#players) {
@@ -165,7 +167,7 @@ export class LocalMatch {
   submit(id:number,round:number,now:number,input:Edit) {
     if(now<this.#now) return false
     this.advance(now)
-    if(round!==this.#index+1 || (this.#bots && id!==0)) return false
+    if(round!==this.#index+1 || (this.#bots && this.#players[id]?.bot)) return false
     return this.#apply(id,input)
   }
   #apply(id:number,input:Edit) {

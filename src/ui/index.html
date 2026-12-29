@@ -24,7 +24,7 @@
     <button id="tune" aria-haspopup="dialog">{{tune}}</button>
     <select id="scenario" aria-label="{{preset}}"></select>
     <span id="tip"></span>
-    <div id="labSound"><div id="sharedSound" class="switch audioControls">
+    <div id="labSound"><!-- sound:start --><div id="sharedSound" class="switch audioControls">
       <label><input id="mute" type="checkbox">{{mute}}</label>
       <details class="sound"><summary>{{audio}}</summary>
         <div>
@@ -41,7 +41,7 @@
           <label><input id="stereo" type="checkbox" checked>{{stereo}}</label>
         </div>
       </details>
-    </div>
+    </div><!-- sound:end -->
     </div>
   </div>
   <div id="customRules" hidden></div>
