@@ -1,8 +1,14 @@
 <details id="chat" open>
   <summary>{{roomChat}}</summary>
   <div id="lines" role="log"></div>
+  <div id="chatNotice" role="status"></div>
   <form id="say">
     <input id="message" maxlength="160" autocomplete="off" placeholder="{{roomSay}}" aria-label="{{roomSay}}">
     <button>{{roomSend}}</button>
   </form>
 </details>
+<dialog id="playerMenu" aria-labelledby="chatName">
+  <h3 id="chatName"></h3>
+  <button id="mutePlayer"></button>
+  <button id="chatCancel">{{chatCancel}}</button>
+</dialog>

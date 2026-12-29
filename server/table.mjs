@@ -1,20 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { Worker } from 'node:worker_threads'
+import { launchBattle } from './queue.mjs'
 import { starters } from '../src/content/catalog.ts'
 import { difference } from '../src/online/delta.ts'
 import { Bots } from '../src/bots/strategy.ts'
 import { LocalMatch } from '../src/match/room.ts'
 import { beginMatchBattle } from '../src/match/battle.ts'
 import { frame, visibleFrame } from './frames.mjs'
-
-function worker(scene,done,fail) {
-  const job=new Worker(new URL('./worker.mjs',import.meta.url),{workerData:scene})
-  let received=false
-  job.once('message',data=>{received=true;done(data)})
-  job.once('error',fail)
-  job.once('exit',()=>{if(!received) fail()})
-  return ()=>void job.terminate()
-}
 
 function valid(action) {
   if(action?.type==='skip') return true
@@ -24,11 +15,12 @@ function valid(action) {
 
 // Seats survive transport loss after the roster locks. Only clients in the map can act.
 export class Table {
-  constructor(launch=worker,seed=()=>randomBytes(4).readUInt32LE(),ledger) {
+  constructor(launch=launchBattle,seed=()=>randomBytes(4).readUInt32LE(),ledger) {
     this.ledger=ledger
     this.seed=seed
     this.launch=launch
     this.streams=new WeakMap()
+    this.chatStreams=new WeakMap()
     this.clients=new Map()
     this.seats=[]
     this.chat=[]
@@ -40,8 +32,27 @@ export class Table {
   send(client,message) {
     client.send(JSON.stringify(message))
   }
-  broadcast(message) {
-    for(const client of this.clients.keys()) this.send(client,message)
+  chatView(client,seat) {
+    const lines=this.chat.filter(line=>!seat.muted.has(line.id))
+    const seq=this.chatStreams.get(client)
+    this.send(client,{type:'chat',game:this.id,lines,muted:[...seat.muted],seq})
+  }
+  appendChat(line) {
+    this.chat.push(line)
+    const expired=this.chat.length>30?this.chat.shift():undefined
+    for(const [peer,p] of this.clients) {
+      const seq=this.chatStreams.get(peer)
+      if(seq===undefined) {
+        this.chatView(peer,p)
+        continue
+      }
+      const drop=expired && !p.muted.has(expired.id)
+      const visible=!p.muted.has(line.id)
+      // Muted lines still age older visible messages out of the room's 30-line window.
+      if(!visible && !drop) continue
+      this.chatStreams.set(peer,seq+1)
+      this.send(peer,{type:'chatDelta',game:this.id,seq:seq+1,drop:drop||undefined,line:visible?line:undefined})
+    }
   }
   lobby(client,p) {
     this.send(client,{type:'lobby',game:this.id,self:p.id,seats:this.names,locked:!!this.start})
@@ -58,8 +69,9 @@ export class Table {
     if(!name || name.length>16 || /[\u0000-\u001f\u007f]/.test(name)) return false
     const guest=msg.guest??randomUUID()
     if(this.seats.some(p=>p.guest===guest)) return false
-    const p={name,role:msg.role,ack:0,lastChat:-Infinity,guest,token:randomUUID(),owner:msg.owner,client}
+    const p={name,role:msg.role,ack:0,chatCredit:6000,muted:new Set(),guest,token:randomUUID(),owner:msg.owner,client}
     if(msg.delta===1) this.streams.set(client,{})
+    if(msg.chatDelta===1) this.chatStreams.set(client,0)
     this.clients.set(client,p)
     this.seats.push(p)
     this.grant(client,p)
@@ -90,6 +102,7 @@ export class Table {
       p.client.close(4002)
     }
     if(msg.delta===1) this.streams.set(client,{})
+    if(msg.chatDelta===1) this.chatStreams.set(client,0)
     this.clients.set(client,p)
     p.client=client
     this.deadline=Infinity
@@ -97,7 +110,7 @@ export class Table {
     this.grant(client,p)
     this.lobby(client,p)
     if(this.start && !this.room) this.countdown(client,now)
-    this.send(client,{type:'chat',game:this.id,lines:this.chat})
+    this.chatView(client,p)
     if(this.room) this.state(client,p,++this.sequence)
     return 'joined'
   }
@@ -118,14 +131,28 @@ export class Table {
       this.streams.set(client,{})
       return
     }
+    if(msg.type==='chatSnapshot' && this.chatStreams.has(client)) return this.chatView(client,seat)
+    if(msg.type==='mute') {
+      if(!Number.isInteger(msg.id) || !this.seats[msg.id] || msg.id===seat.id || typeof msg.muted!=='boolean') return
+      if(msg.muted) seat.muted.add(msg.id)
+      else seat.muted.delete(msg.id)
+      this.chatView(client,seat)
+      return
+    }
     if(msg.type==='chat') {
       const text=typeof msg.text==='string'?msg.text.trim():''
-      if(!text || text.length>160 || now-seat.lastChat<600 || text===seat.lastText) return
+      if(!text || text.length>160) return
+      // Credit is measured in milliseconds. Preserve fractional refill across sends.
+      const credit=Math.min(6000,seat.chatCredit+Math.max(0,now-(seat.lastChat??now)))
+      const duplicate=text===seat.lastText
+      if(duplicate || credit<1000) {
+        this.send(client,{type:'chatRejected',game:this.id,duplicate,text})
+        return
+      }
+      seat.chatCredit=credit-1000
       seat.lastChat=now
       seat.lastText=text
-      this.chat.push({id:seat.id,text})
-      if(this.chat.length>30) this.chat.shift()
-      this.broadcast({type:'chat',game:this.id,lines:this.chat})
+      this.appendChat({id:seat.id,text})
     } else if(msg.type==='edit' && valid(msg.action) && Number.isSafeInteger(msg.seq) && msg.seq>seat.ack) {
       seat.ack=msg.seq
       const accepted=this.room.submit(seat.id,msg.round,now-this.start,msg.action)
@@ -236,7 +263,7 @@ export class Table {
       const messages=[]
       const out={send:raw=>messages.push(raw)}
       this.lobby(out,p)
-      this.send(out,{type:'chat',game:this.id,lines:this.chat})
+      this.chatView(out,p)
       this.state(out,p,this.sequence)
       records.set(p.token,{guest:p.guest,messages})
     }

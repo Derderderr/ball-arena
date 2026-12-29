@@ -11,6 +11,7 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   const downloads=[]
   const controls=new Map()
   const element=()=>({
+    addEventListener(type,fn){this["on"+type]=fn},
     style:{},after(){},clientWidth:0,clientHeight:0,children:[],classList:{toggle(){}},checked:true,validity:{valid:true},
     click(){this.onclick?.()},showModal(){this.open=true},close(){this.open=false},reportValidity(){},
     getContext:()=>g,

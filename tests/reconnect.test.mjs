@@ -67,11 +67,12 @@ test('N01 • lobby release, partial countdown resume, empty countdown cancellat
 })
 
 test('N02–03 • hidden resume recovers accepted draft and bounded chat, including invalid input',()=>{
-  const {start,bet,edit,send,tick,connect,drop,a,b,aa}=setup()
+  const {start,bet,edit,send,tick,connect,drop,a,b,aa,table}=setup(3)
+  const third=table.seats[2].client
   start()
   bet(a);bet(b,3)
   drop(a,10)
-  for(let i=0;i<31;i++) send(b,{type:'chat',text:String(i)},100+i*610)
+  for(let i=0;i<31;i++) send(i%2?third:b,{type:'chat',text:String(i)},100+i*610)
   const back=connect(aa,19000)
   assert.equal(back.messages.find(m=>m.type==='chat').lines[0].text,'1')
   assert.equal(back.last.ack,2)
@@ -253,7 +254,7 @@ test('N18–19 • retry exact scene once and ignore late data from failed worke
   }
 })
 
-async function browser() {
+async function browser(peer=false) {
   const {openSample}=await import('./packed.mjs')
   const data=new Map(),sockets=[]
   const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
@@ -277,10 +278,12 @@ async function browser() {
   const transport=ws=>({send:raw=>ws.deliver(JSON.parse(raw)),close:code=>ws.drop(code)})
   const c=transport(ws)
   hall.receive(c,ws.out.at(-1),0)
+  const other=socket()
+  if(peer) hall.receive(other,{...ws.out.at(-1),guest:randomUUID(),owner:randomUUID()},0)
   page.get('launch').click()
   hall.receive(c,ws.out.at(-1),0)
   hall.tick(3000)
-  return {open,page,hall,ws,c,sockets,transport}
+  return {open,page,hall,ws,c,sockets,transport,other}
 }
 
 test('N16 • packed client stops edits, shows timed recovery, rejects stale socket and restores locked value',async()=>{
@@ -407,4 +410,119 @@ test('delta stream resets on hidden, takeover and lost base, ignores old packets
   tick(20000)
   assert.equal(next.last.type,'state')
   assert.equal(next.view.players[1].ticket.choice,'right')
+})
+
+test('B1.6 • six-message burst, exact refill, private feedback and seat limits across takeover',()=>{
+  const {start,send,a,b,aa,connect,table,drop}=setup()
+  start()
+  const say=(c,text,at)=>send(c,{type:'chat',text},at)
+  say(a,' ',0)
+  say(a,'x'.repeat(161),0)
+  say(a,'0',0)
+  say(a,'0',0)
+  assert.equal(a.last.duplicate,true)
+  for(let i=1;i<6;i++) say(a,String(i),0)
+  assert.equal(b.last.lines.length,6)
+  const count=b.messages.length
+  say(a,'6',999)
+  assert.equal(a.last.type,'chatRejected')
+  assert.equal(a.last.duplicate,false)
+  assert.equal(b.messages.length,count)
+  drop(a,999)
+  const back=connect(aa,999)
+  say(back,'6',999)
+  assert.equal(back.last.type,'chatRejected')
+  say(back,'6',1000)
+  assert.equal(b.last.lines.at(-1).text,'6')
+  const tab=connect({...aa,owner:randomUUID(),retry:false},1001)
+  send(tab,{type:'takeover'},1002)
+  say(tab,'7',1999)
+  assert.equal(tab.last.type,'chatRejected')
+  say(tab,'7',2000)
+  for(let i=0;i<7;i++) say(tab,'idle'+i,12000)
+  assert.equal(table.chat.at(-1).text,'idle5')
+  assert.equal(tab.last.type,'chatRejected')
+})
+
+test('B1.6 • mute filters history and future by seat over rounds, reconnect and takeover',()=>{
+  const {start,send,tick,table,a,b,drop,aa,connect}=setup(3)
+  const c=table.seats[2].client
+  start()
+  const mute={type:'mute',id:1,muted:true}
+  const old=b.messages.length
+  for(const id of [0,3,-1,'1',null]) send(a,{...mute,id},1)
+  assert.equal(table.seats[0].muted.size,0)
+  send(b,{type:'chat',text:'old'},2)
+  send(a,mute,3)
+  assert.equal(b.messages.length,old+1)
+  assert.deepEqual(a.last.lines,[])
+  tick(49000)
+  send(b,{type:'chat',text:'later'},49100)
+  send(c,{type:'chat',text:'visible'},49200)
+  assert.deepEqual(a.last.lines.map(l=>l.text),['visible'])
+  assert.deepEqual(c.last.lines.map(l=>l.text),['old','later','visible'])
+  drop(a,49300)
+  const back=connect(aa,49400)
+  const tab=connect({...aa,retry:false,owner:randomUUID()},49500)
+  send(tab,{type:'takeover'},49600)
+  for(const client of [back,tab]) {
+    const chat=client.messages.find(m=>m.type==='chat')
+    assert.deepEqual(chat.muted,[1])
+    assert.deepEqual(chat.lines,[{id:2,text:'visible'}])
+    assert.equal(client.view.round,2)
+  }
+  send(tab,{...mute,muted:false},49700)
+  assert.deepEqual(tab.last.lines,c.last.lines)
+  assert.deepEqual(tab.last.muted,[])
+  assert.equal(setup().table.seats[0].muted.size,0)
+})
+
+test('B1.6 • packed nickname and portrait share mute, composition, draft recovery and scroll',async()=>{
+  const {page,hall,ws,c,other}=await browser(true)
+  const get=page.get,lines=get('lines'),message=get('message')
+  const send=(who,msg)=>hall.receive(who,{game:hall.table.id,...msg},3100)
+  Object.assign(lines,{scrollTop:12,scrollHeight:300,clientHeight:90})
+  send(other,{type:'chat',text:'<b>你好</b>'})
+  assert.equal(lines.scrollTop,12)
+  assert.equal(lines.children[0].children[1].textContent.trim(),'<b>你好</b>')
+  lines.children[0].children[0].click()
+  assert.ok(get('chatName').textContent.startsWith('#2'))
+  get('mutePlayer').click()
+  send(c,ws.out.at(-1))
+  assert.equal(lines.children.length,0)
+  get('rankRows').children[1].children[1].click()
+  assert.equal(get('mutePlayer').textContent,'Unmute player')
+  get('mutePlayer').click()
+  send(c,ws.out.at(-1))
+  assert.equal(lines.children.length,1)
+  const enter={key:'Enter',stopPropagation(){},preventDefault(){}}
+  const n=ws.out.length
+  message.value='中文'
+  message.oncompositionstart()
+  message.onkeydown(enter)
+  assert.equal(ws.out.length,n)
+  message.oncompositionend()
+  message.onkeydown(enter)
+  assert.equal(ws.out.at(-1).text,'中文')
+  send(c,ws.out.at(-1))
+  send(c,ws.out.at(-1))
+  assert.equal(message.value,'中文')
+  assert.equal(get('chatNotice').textContent,'Message already sent.')
+})
+
+test('B1.7 • packed chat ignores stale packets and recovers one gap from a filtered snapshot',async()=>{
+  const {page,ws,hall}=await browser(true)
+  const game=hall.table.id,lines=page.get('lines')
+  const delta=(seq,text)=>ws.deliver({type:'chatDelta',game,seq,line:{id:1,text}})
+  delta(1,'first')
+  delta(1,'duplicate')
+  ws.deliver({type:'chatDelta',game:'old',seq:2,line:{id:1,text:'previous'}})
+  delta(3,'gap')
+  delta(4,'later')
+  assert.equal(lines.children.length,1)
+  assert.equal(ws.out.filter(m=>m.type==='chatSnapshot').length,1)
+  ws.deliver({type:'chat',game,seq:4,muted:[1],lines:[]})
+  assert.equal(lines.children.length,0)
+  ws.deliver({type:'chatDelta',game,seq:5,line:{id:0,text:'own test'}})
+  assert.equal(lines.children.length,1)
 })

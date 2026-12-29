@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
+import { servePage } from './page.mjs'
 import { Table } from './table.mjs'
 
 const identifier=value=>typeof value==='string' && /^[a-f0-9-]{36}$/.test(value)
@@ -94,11 +95,7 @@ export function checkHeartbeat(heartbeat,hall,now) {
 }
 
 export function service(html,clock=()=>performance.now(),ledger) {
-  const server=createServer((req,res)=>{
-    if(req.method!=='GET' || req.url!=='/') return res.writeHead(404).end()
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
-    res.end(html)
-  })
+  const server=createServer(servePage(html))
   const sockets=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false})
   server.on('upgrade',(req,socket,head)=>{
     const host='127.0.0.1:'+server.address().port

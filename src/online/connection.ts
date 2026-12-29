@@ -61,7 +61,7 @@ export function connection<T>(hooks:Hooks<T>) {
     timeout=performance.now()+5000
     socket.onopen=()=>{
       if(ws!==socket) return
-      send(seat?{type:'resume',guest,owner,token:seat.token,retry,delta:1}:{type:'join',guest,owner,...joining,delta:1})
+      send(seat?{type:'resume',guest,owner,token:seat.token,retry,delta:1,chatDelta:1}:{type:'join',guest,owner,...joining,delta:1,chatDelta:1})
     }
     const decode=decoder(()=>send({type:'snapshot'}))
     socket.onmessage=e=>{

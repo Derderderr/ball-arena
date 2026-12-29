@@ -36,13 +36,14 @@ function identity(p:Seat) {
   return tag
 }
 export type Presence='online'|'offline'|'left'
-export function scoreboard() {
+export function scoreboard(action?:(id:number,face:HTMLCanvasElement)=>HTMLElement) {
+  const portrait=(id:number)=>action && humans[id] && id!==self?action(id,avatar(id)):avatar(id)
   const balances=Array<number>(8).fill(1000)
   const rows=names.map((_,id)=>{
     const row=node('div','',id!==self?'seat':'seat me')
     const position=node('b','','place'), money=node('b','','cash'), info=node('span','','pickInfo')
     const title=node('div','','seatName')
-    row.append(position,avatar(id),title,money,info)
+    row.append(position,portrait(id),title,money,info)
     el('rankRows').append(row)
     return {row,position,title,money,info}
   })
@@ -51,7 +52,7 @@ export function scoreboard() {
   return (v:Snapshot|null,now:number,presence?:Presence[],restored=false)=>{
     const players=v?.players??names.map((_,id):Seat=>({id,bot:id>0,balance:1000,hits:0,rank:1}))
     if(lastRole!==player.role) {
-      rows.forEach(({row,position,title,money,info},id)=>row.replaceChildren(position,avatar(id),title,money,info))
+      rows.forEach(({row,position,title,money,info},id)=>row.replaceChildren(position,portrait(id),title,money,info))
       lastRole=player.role
     }
     const next=player.name+'/'+(v?.round??0)+'/'+(v?.phase??'')+'/'+players.map(p=>p.choice??'').join(',')

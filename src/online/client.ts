@@ -1,3 +1,4 @@
+import { chatControls,distinguish,type ChatPacket } from './chat.ts'
 import { connection } from './connection.ts'
 import { t, type Key } from '../i18n/text.ts'
 import { edit, lock, payout, type Edit } from '../match/prediction.ts'
@@ -15,7 +16,7 @@ type Guest={name:string,role:Starter}
 type Message={type:'offer',game:string,round:number,phase:Snapshot['phase']|'lobby'|'countdown',balance:number}|
   {type:'lobby',game:string,seats:Guest[],self:number,locked:boolean}|
   {type:'countdown',game:string,seconds:number}|
-  {type:'chat',game:string,lines:{id:number,text:string}[]}|
+  ChatPacket|
   {type:'state',game:string,seq:number,ack:number,percent:number,view:Snapshot,battle:Battle,presence:Presence[]}
 
 const game=el('game'),lobby=el('lobby'),join=el('joinForm'),launch=el('launch') as HTMLButtonElement
@@ -46,6 +47,7 @@ let maskedVotes=false,locked=false,restoring=true,syncedUntil=0
 const prompt=el('leavePrompt') as HTMLDialogElement
 const link=connection({receive,pause,stop:ended})
 const send=link.send
+const chat=chatControls(send)
 
 function paintControls(v:Snapshot) {
   if(!pending.length || !v.draft) return controls(v)
@@ -104,7 +106,8 @@ function receive(m:Message) {
     lobby.inert=false
     hint.textContent=t('roomTip')
     gameId=m.game
-    seats=m.seats
+    seats=distinguish(m.seats)
+    chat.roster(seats)
     setSeats(seats,m.self)
     el('population').textContent=t('inRoom',{count:seats.length})
     el('guests').replaceChildren(...seats.map((p,id)=>{
@@ -116,15 +119,8 @@ function receive(m:Message) {
     launch.disabled=m.locked
   } else if(m.type==='countdown') {
     hint.textContent=t('roomLocked',{seconds:m.seconds})
-  } else if(m.type==='chat') {
-    const lines=el('lines')
-    const follow=lines.scrollHeight-lines.scrollTop<=lines.clientHeight+12
-    lines.replaceChildren(...m.lines.map(line=>{
-      const row=node('div')
-      row.append(node('strong',seats[line.id].name+'  ',line.id===self?'mine':''),document.createTextNode(line.text))
-      return row
-    }))
-    if(follow) lines.scrollTop=lines.scrollHeight
+  } else if(m.type==='chat' || m.type==='chatDelta' || m.type==='chatRejected') {
+    chat.receive(m)
   } else if(m.type==='state' && m.seq>received) {
     received=m.seq
     editSeq=Math.max(editSeq,m.ack)
@@ -139,7 +135,7 @@ function receive(m:Message) {
     el('connecting').hidden=el('reconnect').hidden=true
     const now=lastState=performance.now(),v=m.view
     if(!current) {
-      scores=scoreboard()
+      scores=scoreboard(chat.portrait)
       lobby.hidden=true
       game.hidden=false
       requestAnimationFrame(render)
@@ -159,6 +155,7 @@ function receive(m:Message) {
     else paintControls(v)
     if(v.phase==='final' || v.phase==='failed') {
       sync.textContent=''
+      chat.close()
       message.disabled=true
       watch.closeDamage()
       if(v.phase==='final') finalBoard(v)
@@ -177,6 +174,7 @@ function pause(elapsed:number) {
     stale=true
     pending=[]
     if(prompt.open) prompt.close()
+    chat.close()
     el('predictions').inert=true
     message.disabled=true
     lobby.inert=true
@@ -196,6 +194,7 @@ function pause(elapsed:number) {
 }
 
 function ended(reason:Key) {
+  chat.close()
   current=undefined
   stale=true
   if(prompt.open) prompt.close()
@@ -221,8 +220,7 @@ function home() {
   restoring=true
   stale=false
   el('rankRows').replaceChildren()
-  el('lines').replaceChildren()
-  message.value=''
+  chat.reset()
   el('finalScreen').hidden=el('lobbyActions').hidden=el('retry').hidden=true
   join.hidden=false
 }
@@ -243,11 +241,6 @@ join.onsubmit=e=>{
   link.begin({name:guest.value.trim(),role:player.role})
 }
 launch.onclick=()=>{unlock();send({type:'start'})}
-el('say').onsubmit=e=>{
-  e.preventDefault()
-  if(!stale && message.value.trim()) send({type:'chat',text:message.value})
-  message.value=''
-}
 el('leaveGame').onclick=()=>{
   if(stale) return
   ;(el('gameSettings') as HTMLDetailsElement).open=false
