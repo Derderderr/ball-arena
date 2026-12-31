@@ -70,10 +70,10 @@ test('restart interrupts only unfinished games, no invented payments',t=>{
 test('mid-transaction error rolls back every seat and blocks new admissions',t=>{
   const {ledger}=setup(t)
   const table=new Table((scene,done)=>{done({frames:['{}'],finish:ready()()})},()=>7,ledger)
-  const hall=new Hall(table)
+  const hall=new Hall({ledger,create:()=>table})
   const client={send(raw){this.last=raw},close(code){this.code=code}}
-  table.join(client,{name:'Private',role:'archer'})
-  hall.receive(client,{game:table.id,type:'start'},0)
+  hall.receive(client,{type:'join',owner:'1'.repeat(36),guest:'2'.repeat(36),name:'Private',role:'archer'},0)
+  table.lock(0)
   hall.tick(3000)
   const prior=client.last
   ledger.db.exec("CREATE TRIGGER fault BEFORE INSERT ON entries WHEN NEW.seat=3 BEGIN SELECT RAISE(ABORT,'error'); END")
@@ -89,14 +89,14 @@ test('mid-transaction error rolls back every seat and blocks new admissions',t=>
 test('takeover, reconnect and last departure preserve one debit and no future income',t=>{
   const {ledger}=setup(t)
   const table=new Table((scene,done)=>{done({frames:Array(11).fill('{}'),finish:ready()()})},()=>7,ledger)
-  const hall=new Hall(table)
+  const hall=new Hall({ledger,create:()=>table})
   const game=table.id
   const socket=()=>({send(raw){this.last=JSON.parse(raw)},close(code){this.code=code}})
   const a=socket(),b=socket(),c=socket()
   const send=(client,msg,time)=>hall.receive(client,{game,...msg},time)
   const owner='1'.repeat(36),guest='2'.repeat(36),other='3'.repeat(36)
   send(a,{type:'join',owner,guest,name:'Private',role:'archer',delta:1},0)
-  send(a,{type:'start'},0)
+  table.lock(0)
   hall.tick(3000)
   send(a,{type:'edit',round:1,seq:1,action:{type:'pick',choice:'left'}},4000)
   send(a,{type:'edit',round:1,seq:2,action:{type:'percent',value:50}},5000)
@@ -114,7 +114,7 @@ test('takeover, reconnect and last departure preserve one debit and no future in
   const rows=inspect(ledger.db,game)
   assert.equal(audit(rows,'early'),2)
   assert.equal(rows.at(-8).balance,1100)
-  assert.equal(hall.table.ledger,ledger)
+  assert.equal(hall.ledger,ledger)
   const text=JSON.stringify(rows)
   for(const value of [owner,guest,'Private']) assert.ok(!text.includes(value))
 })

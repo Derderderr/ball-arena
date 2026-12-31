@@ -15,7 +15,7 @@ export function setSeats(seats:Profile[],id:number) {
   humans=seats
   self=id
 }
-const playerName=(id:number)=>humans[id]?.name??names[id]+t('botMarker')
+export const playerName=(id:number)=>humans[id]?.name??names[id]+t('botMarker')
 export const label=(choice:Choice)=>t(choice)
 export const percent=(ticket:Ticket)=>fmt(ticket.amount*100/ticket.balance)
 export const signed=(n:number)=>(n>0?'+':'')+fmt(n)
@@ -111,7 +111,7 @@ export function scoreboard(action?:(id:number,face:HTMLCanvasElement)=>HTMLEleme
   }
 }
 
-export function finalBoard(v:Snapshot,review?:(round:number)=>void) {
+export function finalBoard(v:Snapshot,review?:(round:number)=>void,mark?:(id:number,row:HTMLElement)=>void) {
   const sorted=[...v.players].sort((a,b)=>a.rank-b.rank)
   const winners=sorted.filter(p=>p.rank===1)
   el('champions').textContent=t(winners.length>1?'joint':'champion',{names:winners.map(p=>playerName(p.id)).join(' · ')})
@@ -119,6 +119,7 @@ export function finalBoard(v:Snapshot,review?:(round:number)=>void) {
     const row=node('div','',p.rank===1?'winner':'')
     row.append(node('b',t('rank',{rank:p.rank})),avatar(p.id),identity(p),
       node('span',t('hitCount',{value:p.hits})),node('b',fmt(p.balance)))
+    mark?.(p.id,row)
     return row
   }))
   const table=node('table')

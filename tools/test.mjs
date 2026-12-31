@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 // Group names select a feature. A test file's short name selects just that file.
 const groups=new Map([
   ['base',['build','catalog','offline','online-build']],
-  ['online',['online','reconnect','ledger','transport','match']],
+  ['online',['online','matching','reconnect','ledger','transport','match']],
   ['match',['match','schedule','bots']],
   ['ui',['match-ui','rendering','audio']],
   ['combat',['combat','flow','geometry','healer','hex','mana','melee','rules','skills','report']],
@@ -23,7 +23,8 @@ for(const name of ['base',...process.argv.slice(2)]) {
 
 // Both builds reuse the same in-process module and content checks.
 await import('./build.mjs')
-await import('./online.mjs')
+const {playerBuild}=await import('./player.mjs')
+playerBuild(true)
 console.log('Tests:',[...selected].map(f=>f.slice(6,-9)).join(', '))
 const result=spawnSync(process.execPath,[
   '--experimental-vm-modules','--experimental-strip-types','--test',...selected

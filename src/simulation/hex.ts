@@ -3,13 +3,18 @@ import { healingTarget } from './support.ts'
 import { config, tuning, field } from '../content/config.ts'
 import { add, direction, dot, sub, type Point } from './geometry.ts'
 import { type Battle, type Effects, type Unit, type Scene } from './model.ts'
-import { HZ } from './rules.ts'
+import { HZ, type Side } from './rules.ts'
 
 export const pitch=1.5, blocker=pitch*.30
 export let columns=20,rows=10
 export const rowCount=(width:number)=>2*Math.round(width/4)
 export const deploymentColumns=(width=columns)=>width*2/5
 export const deploymentCapacity=(width=columns)=>deploymentColumns(width)*rowCount(width)
+export function allowed(side:Side,col:number,width=columns) {
+  const depth=deploymentColumns(width)
+  return side==='left'?col<depth:col>=width-depth
+}
+
 export function makeCells(width:number) {
   const columns=width,rows=rowCount(width)
   return Array.from({length:columns*rows},(_,id)=>{

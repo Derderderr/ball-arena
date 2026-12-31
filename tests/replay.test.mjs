@@ -151,7 +151,7 @@ test('Packed • archive eight rounds after a long frame, play from recap and li
 
 test('Packed • sandbox requires manual saving and restores a playable record',async()=>{
   const store=storage()
-  const {get,tick}=await openSample(path,undefined,'sandbox',5,store)
+  const {get,tick}=await openSample('dist/developer.html',undefined,'sandbox',5,store)
   get('play').click();tick(90000)
   assert.equal(get('saveLabReplay').hidden,false)
   assert.equal(store.getItem('ball-arena.replays.v1'),null)
@@ -194,7 +194,7 @@ test('G45 • largest sandbox file round trips with export whitespace, without s
 
 test('A4 • sandbox edits survive a round trip through replay and never enter the eight match records',async()=>{
   const store=storage()
-  const {get,tick}=await openSample(path,undefined,'sandbox',2,store)
+  const {get,tick}=await openSample('dist/developer.html',undefined,'sandbox',2,store)
   const click=id=>get(id).click()
   const sword=()=>{click('tune');get('unitTabs').children[1].click()}
   sword()

@@ -139,9 +139,9 @@ el('saveLabReplay').onclick=()=>{
   el<HTMLButtonElement>('saveLabReplay').disabled=true
 }
 const refit=editor(canvas,s=>{scene=s;reset()},role=>openSettings(role))
-const updateMatch=matchScreen(()=>{
+const updateMatch=matchScreen({scene:scenes.hexRoster,enter(){
   openSettings.restore()
   running=false
   render()
-})
+}})
 requestAnimationFrame(loop)

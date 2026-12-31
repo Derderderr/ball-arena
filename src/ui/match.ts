@@ -3,19 +3,24 @@ import { step } from '../simulation/battle.ts'
 import { player, profileEditor, savePlayer } from './profile.ts'
 import { Lesson } from './lesson.ts'
 import { t } from '../i18n/text.ts'
-import { scenes } from '../debug/scenes.ts'
+import { hall } from './hall.ts'
 import { applySettings, defaults } from '../debug/balance.ts'
 import { LocalMatch } from '../match/room.ts'
 import { presentation } from './presentation.ts'
 import { roundCount } from '../match/schedule.ts'
-import { begin, type Battle, type BattleEvent } from '../simulation/model.ts'
+import { begin, type Scene, type Battle, type BattleEvent } from '../simulation/model.ts'
 import { HZ } from '../simulation/rules.ts'
 import { hear, playSound, silence, unlock } from './sound.ts'
 import { predictions } from './predictions.ts'
 import { finalBoard, scoreboard, type Snapshot } from './score.ts'
 import { el, input, spectator } from './watch.ts'
 
-export function matchScreen(enterLab:()=>void) {
+export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
+  const menu=dev?undefined:hall(false)
+  const hosted=!dev && location.protocol==='http:' && location.pathname==='/local'
+  const intro=hosted && location.hash==='#intro'
+  const training=hosted && location.hash==='#practice'
+  let first=intro || (!hosted && !dev && !player.introduced)
   let lesson:Lesson|undefined
   const scores=scoreboard()
   const watch=spectator(()=>{
@@ -24,11 +29,11 @@ export function matchScreen(enterLab:()=>void) {
       lesson.show(previous)
     }
   })
-  const archive=replays(watch,()=>{if(!room) watch.replayFrame(demo,recent,true)})
+  const archive=replays(watch,()=>{if(dev && !room) watch.replayFrame(demo,recent,true)})
   profileEditor(()=>scores(null,0))
   const prompt=el('leavePrompt') as HTMLDialogElement
   const present=presentation(watch,roundCount)
-  input('lowMotion').checked=input('reduced').checked
+  if(dev) input('lowMotion').checked=input('reduced').checked
   let room:LocalMatch|undefined, previous:Snapshot|undefined
   let origin=0,last=0,recent:BattleEvent[]=[]
   let demo:Battle,demoTime=0,restartAt=0
@@ -62,7 +67,7 @@ export function matchScreen(enterLab:()=>void) {
     el('game').classList.toggle('home',menu)
     el('game').classList.toggle('learning',!!lesson)
     el('demoTag').hidden=!menu
-    el('openReplays').hidden=el('toLab').hidden=!menu
+    if(dev) el('openReplays').hidden=el('toLab').hidden=!menu
     el('lesson').hidden=el('leaveLesson').hidden=!lesson
     el('leaveGame').hidden=menu || !!lesson
     el('roundDots').hidden=menu || !!lesson
@@ -71,7 +76,8 @@ export function matchScreen(enterLab:()=>void) {
     lesson=undefined
     room=undefined
     mode(true)
-    el('lab').hidden=true;el('game').hidden=false
+    if(dev) el('lab').hidden=true
+    el('game').hidden=false
     el('gameSound').append(el('sharedSound'))
     resetBoard()
     el('roundLabel').textContent=t('demo')
@@ -80,7 +86,8 @@ export function matchScreen(enterLab:()=>void) {
     el('topRail').hidden=true
     el('roundDots').hidden=true
     scores(null,0);controls(null)
-    demo=begin(scenes.hexRoster)
+    if(!dev) return menu!.show()
+    demo=begin(dev.scene)
     demoTime=performance.now();restartAt=0
     watch.frame(demo,[])
   }
@@ -88,7 +95,7 @@ export function matchScreen(enterLab:()=>void) {
     if(input('lowMotion').checked || time-demoTime<1000/30) return
     if(demo.result) {
       if(time<restartAt) return
-      demo=begin(scenes.hexRoster);recent=[];watch.reset()
+      demo=begin(dev!.scene);recent=[];watch.reset()
     }
     const ticks=Math.min(6,Math.floor((time-demoTime)*HZ/1000))
     demoTime=Math.max(time-16,demoTime+ticks*1000/HZ)
@@ -100,6 +107,7 @@ export function matchScreen(enterLab:()=>void) {
     watch.frame(demo,recent)
   }
   function start(practice=false) {
+    menu?.hide()
     lesson=practice?new Lesson():undefined
     mode(false)
     resetBoard();unlock()
@@ -113,11 +121,20 @@ export function matchScreen(enterLab:()=>void) {
   }
   el('beginMatch').onclick=el('again').onclick=()=>start()
   el('beginLesson').onclick=()=>start(true)
-  el('leaveLesson').onclick=home
+  function exitLesson() {
+    if(first) {
+      first=false
+      player.introduced=true
+      savePlayer()
+      if(hosted) return location.replace('/#profile')
+    }
+    home()
+  }
+  el('leaveLesson').onclick=exitLesson
   el('lessonNext').onclick=()=>{
     if(!lesson || !previous) return
     const action=lesson.next(previous)
-    if(action==='start') return start()
+    if(action==='start') return first?exitLesson():start()
     if(action==='inspect') return watch.inspectFirst()
     update(performance.now())
   }
@@ -126,17 +143,19 @@ export function matchScreen(enterLab:()=>void) {
     prompt.showModal()
   }
   el('stay').onclick=()=>prompt.close()
-  el('backHome').onclick=el('abandon').onclick=home
-  el('toLab').onclick=()=>{
-    if(room) return
-    silence()
-    el('game').hidden=true;el('lab').hidden=false
-    el('labSound').append(el('sharedSound'))
-    enterLab()
-  }
-  el('toMatch').onclick=()=>{
-    applySettings(defaults)
-    home()
+  el('backHome').onclick=el('abandon').onclick=()=>training?location.replace('/'):home()
+  if(dev) {
+    el('toLab').onclick=()=>{
+      if(room) return
+      silence()
+      el('game').hidden=true;el('lab').hidden=false
+      el('labSound').append(el('sharedSound'))
+      dev.enter()
+    }
+    el('toMatch').onclick=()=>{
+      applySettings(defaults)
+      home()
+    }
   }
   function collect(b:Battle) {
     hear(b)
@@ -155,6 +174,7 @@ export function matchScreen(enterLab:()=>void) {
     if(lesson && (changed || v.draft)) {
       lesson.show(v)
       if(phase==='settlement') {
+        if(first) el('lessonNext').textContent=t('finishIntro')
         player.learned=true
         savePlayer()
       }
@@ -167,10 +187,14 @@ export function matchScreen(enterLab:()=>void) {
     }
     previous=v
   }
-  home()
+  if(first || training) {
+    el('game').hidden=false
+    if(training) el('matchMode').textContent=t('practiceMode')
+    start(first)
+  } else home()
   return (time:number)=>{
     if(archive.update(time)) return
-    if(!room) return exhibition(time)
+    if(!room) return dev?exhibition(time):undefined
     if(lesson) {
       if(previous?.phase==='battle') lesson.time+=Math.max(0,Math.min(250,time-last))
       else if(previous?.phase==='settlement') {scores(previous,time);return}

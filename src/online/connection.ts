@@ -18,12 +18,13 @@ function saved():Seat|undefined {
 // token from another tab unless the user explicitly returns to the lobby.
 export function connection<T>(hooks:Hooks<T>) {
   let ws:WebSocket|undefined,seat:Seat|undefined
+  let ticket:string|undefined
   let guest='',owner='',retry=false,pausedAt:number|undefined
   let retryAt=Infinity,timeout=Infinity,timer:number|undefined
   let joining:object|undefined,stream=false
 
   function send(data:object) {
-    if(ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,game:seat?.game}))
+    if(ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,game:seat?.game??ticket}))
   }
   function forget() {
     try {
@@ -63,16 +64,28 @@ export function connection<T>(hooks:Hooks<T>) {
       if(ws!==socket) return
       send(seat?{type:'resume',guest,owner,token:seat.token,retry,delta:1,chatDelta:1}:{type:'join',guest,owner,...joining,delta:1,chatDelta:1})
     }
-    const decode=decoder(()=>send({type:'snapshot'}))
+    const fresh=()=>decoder(()=>send({type:'snapshot'}))
+    let decode=fresh()
     socket.onmessage=e=>{
       if(ws!==socket) return
       let data=JSON.parse(e.data)
       if(seat && data.game!==seat.game) return
+      if(data.type==='transfer') {
+        forget()
+        seat=undefined
+        retry=stream=false
+        decode=fresh()
+      }
+      if(data.type==='waiting') {
+        ticket=data.game
+        timeout=Infinity
+      }
       if(data.type==='state' || data.type==='delta') {
         data=decode(data)
         if(!data) return
       }
       if(data.type==='grant') {
+        ticket=undefined
         seat={game:data.game,token:data.token}
         retry=true
         try {localStorage.setItem(key,JSON.stringify(seat))} catch { /* Retry in this page. */ }
@@ -80,23 +93,26 @@ export function connection<T>(hooks:Hooks<T>) {
       }
       if(data.type==='state' || data.type==='lobby' || data.type==='offer') {
         pausedAt=undefined
-        stream=data.type==='state'
+        // The final board receives rematch updates, not the live 10 Hz frame stream.
+        stream=data.type==='state' && data.view.phase!=='final'
         timeout=stream?performance.now()+2000:Infinity
       }
       hooks.receive(data)
     }
     socket.onclose=e=>{
       if(ws!==socket) return
-      const reasons:Record<number,Key>={4001:'roomBusy',4002:'roomMoved',4003:'roomLeft',4004:'roomLost',4005:'ledgerFailed'}
+      const reasons:Record<number,Key>={4001:'roomBusy',4002:'roomMoved',4003:'roomLeft',4004:'roomLost',4005:'ledgerFailed',
+        4006:'roomQueueFull',4007:'roomTimedOut',4008:'roomMaintenance'}
       const reason=reasons[e.code]
       if(!reason) return lost(performance.now())
       stop()
-      if(e.code===4003 || e.code===4004 || e.code===4005) forget()
+      if(e.code>=4003 && e.code<=4008) forget()
       hooks.stop(reason)
     }
   }
   function begin(profile?:object) {
     pausedAt=undefined
+    ticket=undefined
     stream=false
     try {
       seat=saved()

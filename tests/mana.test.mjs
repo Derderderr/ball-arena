@@ -75,7 +75,7 @@ test('JSON • independent integer mana fields, no passive mana, reject invalid 
   }
 })
 test('Packed card • changing cap leaves attack gain alone; whole points only',async()=>{
-  const {get}=await openSample('dist/ball-arena.html')
+  const {get}=await openSample('dist/developer.html')
   const open=()=>{
     get('tune').onclick()
     get('unitTabs').children[Object.keys(defaults.units).indexOf('archer')+1].onclick()

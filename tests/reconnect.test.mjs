@@ -16,9 +16,8 @@ function socket() {
     get last(){return this.messages.at(-1)},get view(){return this.last.view}}
 }
 function setup(count=2,run=(_,done)=>done(result())) {
-  const table=new Table(run,()=>7)
-  const hall=new Hall(table)
-  const game=table.id
+  const hall=new Hall({create:()=>new Table(run,()=>7)})
+  let game
   const join=()=>({type:'join',guest:randomUUID(),owner:randomUUID(),name:'Alias',role:'archer'})
   const send=(c,msg,t)=>hall.receive(c,{game,...msg},3000+t)
   const tick=t=>hall.tick(3000+t)
@@ -32,6 +31,7 @@ function setup(count=2,run=(_,done)=>done(result())) {
     const profile=join()
     const c=connect(profile,-3000)
     const {token}=c.messages[0]
+    game=c.messages[0].game
     return {c,profile,auth:{type:'resume',game,token,guest:profile.guest,owner:profile.owner,retry:true}}
   })
   const [a,b]=seats.map(p=>p.c)
@@ -41,7 +41,8 @@ function setup(count=2,run=(_,done)=>done(result())) {
     edit(c,1,{type:'pick',choice:'left'},t,round)
     edit(c,2,{type:'percent',value:50},t+1,round)
   }
-  const start=()=>{send(a,{type:'start'},-3000);tick(0)}
+  const table=hall.rooms.get(game)
+  const start=()=>{table.lock(0);tick(0)}
   return {table,hall,game,join,tick,send,connect,drop,a,b,aa,bb,edit,bet,start}
 }
 
@@ -50,14 +51,14 @@ test('N01 • lobby release, partial countdown resume, empty countdown cancellat
   drop(a,-2900)
   assert.equal(b.last.self,0)
   assert.equal(connect(aa,-2800).code,4004)
-  send(b,{type:'start'},-2700)
+  table.lock(300)
   drop(b,-1)
-  assert.notEqual(hall.table,table)
+  assert.equal(hall.rooms.size,0)
   assert.equal(table.room,undefined)
   tick(1000)
-  assert.equal(hall.table.room,undefined)
+  assert.equal(hall.rooms.size,0)
   const r=setup()
-  r.send(r.a,{type:'start'},-3000)
+  r.table.lock(0)
   r.drop(r.b,-2000)
   assert.equal(r.connect(r.bb,-1000).last.type,'chat')
   r.drop(r.a,-500)
@@ -193,14 +194,17 @@ test('N09–10 • last explicit exit with and without a disconnected human, rep
 test('N11/13 • eighth round ends offline, 60s read-only result does not occupy new room',()=>{
   const {start,drop,a,aa,connect,send,tick,game,join,hall}=setup(1)
   start();drop(a,390000);tick(392000)
-  assert.notEqual(hall.table.id,game)
-  const next=connect({...join(),game:hall.table.id},392001)
+  assert.ok(!hall.rooms.has(game))
+  const next=connect(join(),392001)
+  const newRoom=hall.rooms.get(next.last.game)
   assert.equal(next.last.type,'lobby')
   const result=connect(aa,451999)
-  assert.equal(result.view.phase,'final')
-  assert.equal(result.view.history.length,8)
+  const view=result.messages.find(m=>m.type==='state').view
+  assert.equal(view.phase,'final')
+  assert.equal(view.history.length,8)
+  assert.equal(result.last.seconds,0)
   send(next,{type:'start'},451999)
-  assert.equal(hall.table.start,undefined)
+  assert.equal(newRoom.start,undefined)
   assert.equal(connect(aa,452000).code,4004)
   tick(452000)
   assert.equal(hall.history.size,0)
@@ -254,7 +258,7 @@ test('N18–19 • retry exact scene once and ignore late data from failed worke
   }
 })
 
-async function browser(peer=false) {
+async function browser(peer=false,matching=false) {
   const {openSample}=await import('./packed.mjs')
   const data=new Map(),sockets=[]
   const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
@@ -270,21 +274,49 @@ async function browser(peer=false) {
   }
   const url=new URL('http://127.0.0.1:48113/')
   const open=()=>openSample('dist/online.html',undefined,'online',undefined,storage,url,Socket)
+  storage.setItem('ball-arena.local.v1',JSON.stringify({name:'Alias',role:'archer',introduced:true}))
   const page=await open()
-  page.get('joinForm').onsubmit({preventDefault(){}})
+  page.get('createProfile').click()
+  page.get('beginMatch').click()
   const ws=sockets[0]
   ws.onopen()
-  const hall=new Hall(new Table((scene,done)=>{done(compute(scene))},()=>7))
+  const hall=new Hall({create:()=>new Table((scene,done)=>{done(compute(scene))},()=>7)})
   const transport=ws=>({send:raw=>ws.deliver(JSON.parse(raw)),close:code=>ws.drop(code)})
   const c=transport(ws)
   hall.receive(c,ws.out.at(-1),0)
   const other=socket()
   if(peer) hall.receive(other,{...ws.out.at(-1),guest:randomUUID(),owner:randomUUID()},0)
-  page.get('launch').click()
-  hall.receive(c,ws.out.at(-1),0)
-  hall.tick(3000)
+  if(!matching) {
+    hall.routes.get(c).lock(0)
+    hall.tick(3000)
+  }
   return {open,page,hall,ws,c,sockets,transport,other}
 }
+
+test('N25 • packed Play, cancel, rejoin and automatic countdown start with seven bots',async()=>{
+  const {page,hall,ws,c,sockets,transport}=await browser(false,true)
+  const {get}=page
+  assert.match(get('roomHint').textContent,/15s/)
+  hall.tick(14000)
+  assert.match(get('roomHint').textContent,/\b1s/)
+  get('leaveLobby').click()
+  hall.receive(c,ws.out.at(-1),14001)
+  assert.equal(hall.rooms.size,0)
+  assert.equal(get('lobby').hidden,true)
+  assert.equal(get('hall').hidden,false)
+  get('beginMatch').click()
+  const next=sockets.at(-1)
+  next.onopen()
+  assert.equal(next.out.at(-1).type,'join')
+  hall.receive(transport(next),next.out.at(-1),15000)
+  assert.match(get('roomHint').textContent,/15s/)
+  hall.tick(30000)
+  assert.equal(get('guests').children.length,8)
+  assert.match(get('roomHint').textContent,/3s/)
+  hall.tick(33000)
+  assert.equal(get('lobby').hidden,true)
+  assert.equal(get('roundLabel').textContent,'Round 1 / 8')
+})
 
 test('N16 • packed client stops edits, shows timed recovery, rejects stale socket and restores locked value',async()=>{
   const {page,hall,ws,c,sockets,transport}=await browser()
@@ -335,13 +367,15 @@ test('N17 • packed tabs share one seat, transfer, restore slider, edit and lea
   other.get('pickRight').click()
   assert.equal(tab.out.at(-1).seq,3)
   hall.receive(d,tab.out.at(-1),17000)
-  assert.equal(hall.table.room.view(0).draft.choice,'right')
+  const table=hall.routes.get(d)
+  assert.equal(table.room.view(0).draft.choice,'right')
   other.get('leaveGame').click()
   assert.equal(other.get('leavePrompt').open,true)
   other.get('abandon').click()
   hall.receive(d,tab.out.at(-1),18000)
-  assert.equal(other.get('game').hidden,true)
-  assert.equal(hall.table.room.view(0).draft.amount,0)
+  assert.equal(other.get('hall').hidden,false)
+  assert.equal(other.get('lobby').hidden,true)
+  assert.equal(table.room.view(0).draft.amount,0)
 })
 
 test('N16 • near lock shows immediate warning, return during outage does not submit leave',async()=>{
@@ -351,7 +385,7 @@ test('N16 • near lock shows immediate warning, return during outage does not s
   assert.equal(page.get('connecting').hidden,false)
   page.poll(5000)
   page.get('goHome').click()
-  assert.equal(page.get('joinForm').hidden,false)
+  assert.equal(page.get('hall').hidden,false)
   assert.ok(!ws.out.some(m=>m.type==='leave'))
 })
 
@@ -480,7 +514,7 @@ test('B1.6 • mute filters history and future by seat over rounds, reconnect an
 test('B1.6 • packed nickname and portrait share mute, composition, draft recovery and scroll',async()=>{
   const {page,hall,ws,c,other}=await browser(true)
   const get=page.get,lines=get('lines'),message=get('message')
-  const send=(who,msg)=>hall.receive(who,{game:hall.table.id,...msg},3100)
+  const send=(who,msg)=>hall.receive(who,{game:hall.routes.get(c).id,...msg},3100)
   Object.assign(lines,{scrollTop:12,scrollHeight:300,clientHeight:90})
   send(other,{type:'chat',text:'<b>你好</b>'})
   assert.equal(lines.scrollTop,12)
@@ -511,8 +545,8 @@ test('B1.6 • packed nickname and portrait share mute, composition, draft recov
 })
 
 test('B1.7 • packed chat ignores stale packets and recovers one gap from a filtered snapshot',async()=>{
-  const {page,ws,hall}=await browser(true)
-  const game=hall.table.id,lines=page.get('lines')
+  const {page,ws,hall,c}=await browser(true)
+  const game=hall.routes.get(c).id,lines=page.get('lines')
   const delta=(seq,text)=>ws.deliver({type:'chatDelta',game,seq,line:{id:1,text}})
   delta(1,'first')
   delta(1,'duplicate')
@@ -525,4 +559,48 @@ test('B1.7 • packed chat ignores stale packets and recovers one gap from a fil
   assert.equal(lines.children.length,0)
   ws.deliver({type:'chatDelta',game,seq:5,line:{id:0,text:'own test'}})
   assert.equal(lines.children.length,1)
+})
+
+test('B2.2 • packed final chat, ready, cancel, transfer and fresh snapshot on the same socket',async()=>{
+  const {page,hall,ws,c}=await browser()
+  const {get}=page
+  const old=hall.routes.get(c)
+  const at=2e6
+  hall.tick(at)
+  assert.equal(get('finalScreen').hidden,false)
+  assert.equal(get('ready').hidden,false)
+  assert.equal(get('message').disabled,false)
+  // A scoreboard gets a countdown each second, without live battle frames.
+  for(let ms=1000;ms<=9000;ms+=1000) {
+    hall.tick(at+ms)
+    page.poll(ms)
+    assert.equal(get('connecting').hidden,true)
+    assert.equal(get('ready').disabled,false)
+    assert.equal(ws.readyState,1)
+  }
+  for(const flag of [true,false,true]) {
+    get('ready').click()
+    assert.equal(ws.out.at(-1).ready,flag)
+    hall.receive(c,ws.out.at(-1),at+9001)
+    assert.equal(get('ready').disabled,false)
+  }
+  get('message').value='gg'
+  get('say').onsubmit({preventDefault(){}})
+  hall.receive(c,ws.out.at(-1),at+9002)
+  assert.equal(get('lines').children.length,1)
+  hall.tick(at+10000)
+  const next=hall.routes.get(c)
+  assert.notEqual(next.id,old.id)
+  assert.equal(get('lines').children.length,0)
+  assert.equal(get('finalScreen').hidden,true)
+  assert.equal(get('lobby').hidden,false)
+  assert.equal(get('leaveLobby').hidden,false)
+  hall.tick(at+25000)
+  hall.tick(at+28000)
+  assert.equal(get('roundLabel').textContent,'Round 1 / 8')
+  assert.equal(get('rankRows').children.length,8)
+  assert.equal(get('lobby').hidden,true)
+  get('pickLeft').click()
+  assert.equal(ws.out.at(-1).game,next.id)
+  assert.equal(ws.out.at(-1).seq,1)
 })

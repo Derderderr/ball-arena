@@ -14,7 +14,7 @@ test('Packed predictions • public votes vanish, editing and locking respect ti
   const buttons=['Left','Draw','Right'].map(k=>get('votes'+k))
   const votes=()=>buttons.reduce((n,el)=>n+el.children.length,0)
   assert.equal(get('game').hidden,false)
-  assert.equal(get('lab').hidden,true)
+  assert.equal(get('hall').hidden,false)
   assert.equal(get('welcome').hidden,false)
   assert.equal(get('rankRows').children.length,8)
   get('beginMatch').click()
@@ -244,11 +244,11 @@ test('Packed eight rounds • last settlement, immutable recap, clean restart an
   get('leaveGame').click()
   get('abandon').click()
   assert.equal(get('welcome').hidden,false)
-  assert.equal(get('toLab').hidden,false)
+  assert.equal(get('hall').hidden,false)
 })
 
 test('Packed mode switch • sandbox settings preserved without affecting official match or clock',async()=>{
-  const {get,tick}=await open()
+  const {get,tick}=await openSample('dist/developer.html',undefined,'match',7)
   get('toLab').click()
   get('tune').click()
   const custom=structuredClone(defaults)
@@ -295,7 +295,7 @@ test('Continuous prediction clock • marks at 10s and 20s, fill through reveal,
 })
 
 test('Inspect • persistent slots across classes, mana and different recharge mechanisms',async()=>{
-  const {get}=await open()
+  const {get}=await openSample('dist/developer.html',undefined,'match',7)
   const stats=get('combatStats').children
   assert.equal(stats.length,24)
   const original=[...stats]
@@ -402,7 +402,7 @@ test('P01, P17 • lobby demo, exit, guided battle and replay start clean local 
   const click=id=>get(id).click()
   tick(1000)
   assert.equal(get('damageWindow').hidden,true)
-  assert.ok(get('leftTypes').children.length>0)
+  assert.equal(get('hall').hidden,false)
   assert.equal(get('predictions').hidden,true)
   click('beginLesson')
   assert.equal(get('lessonTitle').textContent,en.guideInspect)

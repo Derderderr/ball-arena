@@ -4,7 +4,7 @@ import en from '../src/i18n/en.json' with {type:'json'}
 import { openSample } from './packed.mjs'
 
 test('Offline HTML starts in hex mode, resets and replays without a fragment',async()=>{
-  const {get,tick}=await openSample('dist/ball-arena.html')
+  const {get,tick}=await openSample('dist/developer.html')
   assert.equal(get('scenario').value,'hexRoster')
   for(const id of ['assist','reduced','bars','collision','lines']) {
     get(id).checked=false

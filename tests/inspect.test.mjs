@@ -64,7 +64,7 @@ test('G43 • elapsed rates, first basic attack, summon lifetime and event parti
 })
 
 test('G44 • packed sandbox separates deployment, inspection, list filters and reset',async()=>{
-  const {get,canvas,tick}=await openSample('dist/ball-arena.html')
+  const {get,canvas,tick}=await openSample('dist/developer.html')
   const choose=(id,value)=>{get(id).value=value;get(id).onchange()}
   const point=c=>({clientX:(c.x+camera(zoom).left)*37.5*zoom-60,clientY:(c.y+camera(zoom).top)*37.5*zoom-90})
   const b=begin(scenes.hexRoster)

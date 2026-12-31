@@ -123,7 +123,7 @@ test('Hex · six presets, summons, determinism, unique occupancy and reproducibl
 })
 
 test('Packed hex · select, drag, play, reset and step',async()=>{
-  const {get,canvas,tick}=await openSample('dist/ball-arena.html',undefined)
+  const {get,canvas,tick}=await openSample('dist/developer.html',undefined)
   assert.equal(get('scenario').value,'hexRoster')
   get('seed').valueAsNumber=42
   get('seed').onchange()

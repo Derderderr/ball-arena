@@ -19,7 +19,7 @@ function setup(n=2,run=(scene,done)=>{done(compute(scene))}) {
     return client
   })
   const send=(id,msg,ms)=>room.receive(clients[id],{game:room.id,...msg},ms+3000)
-  send(0,{type:'start'},-3000)
+  room.lock(0)
   const tick=ms=>{room.tick(ms+3000);return clients.map(c=>c.last)}
   return {room,clients,send,tick}
 }

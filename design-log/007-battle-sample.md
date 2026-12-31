@@ -4,7 +4,7 @@
 
 [构建与运行](../README.md) · [角色与默认值](characters/mvp/README.md) · [实机评审与未测项](../tests/reports/A1.md)
 
-打开 `dist/ball-arena.html` 观看单场战斗。默认 All classes 为 8v8，也可选 Backline dive、Evergreen duo 和 Axe vs. sword。点击 Battle settings 修改试验参数或查看九张角色卡，操作见第 2 节。当前只维护一个离线单文件，英文界面，天空庭院。Start battle 后播放基础音效，Mute 静音。Audio 可选 Balanced、Quiet battle 或自定义音量与立体声。Subtle effects 弱化特效，Floating numbers 单独控制伤害和治疗跳字。首次建议原速，复看时用 0.5×，暂停后用 Step 前进一帧逻辑步。场景选单可切到 Sword duel（基准）和 Full field（20v20）等。选择预设会重新载入它的站位及种子。
+打开开发者版 `dist/developer.html`，点 Sandbox 观看单场战斗。默认 All classes 为 8v8，也可选 Backline dive、Evergreen duo 和 Axe vs. sword。点击 Battle settings 修改试验参数或查看九张角色卡，操作见第 2 节。玩家版不提供沙盒。Start battle 后播放基础音效，Mute 静音。Audio 可选 Balanced、Quiet battle 或自定义音量与立体声。Subtle effects 弱化特效，Floating numbers 单独控制伤害和治疗跳字。首次建议原速，复看时用 0.5×，暂停后用 Step 前进一帧逻辑步。场景选单可切到 Sword duel（基准）和 Full field（20v20）等。选择预设会重新载入它的站位及种子。
 
 - Reset 还原自定义初态和种子。第 0 步可拖动到本方空格或与队友换位，允许清空，开场人数以各自部署区能放下为限，召唤物另计。悬停蓝色表示起手范围，橙色表示额外触及距离，实际挥击还受朝向限制。种子影响争格和刺客随机暴击。
 - 开关 Hitboxes、Targets 和 Health bars 只影响显示。可选 0.25×、0.5×、1×、2×、4×。FPS 统计界面刷新回调频率，不等于逻辑步数。所有控制只属于本地单场调试。

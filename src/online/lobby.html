@@ -1,6 +1,6 @@
 <section id="lobby">
   <span class="eyebrow">{{onlineRoom}}</span>
-  <h2>{{roomTitle}}</h2>
+  <h2 id="roomTitle">{{roomTitle}}</h2>
   <p id="roomHint" role="status">{{roomTip}}</p>
   <div id="startHelp">
     <p>{{roomLaunch}}</p>
@@ -8,16 +8,14 @@
     <p>{{roomAddress}}</p>
     <a href="http://127.0.0.1:48113/">http://127.0.0.1:48113/</a>
   </div>
-  <form id="joinForm" hidden>
-    <label>{{nickname}}<input id="guest" maxlength="16" required autocomplete="off"></label>
-    <button class="primary">{{joinTable}}</button>
-  </form>
   <strong id="population"></strong>
   <div id="guests"></div>
-  <button id="launch" class="primary" hidden>{{startTable}}</button>
+
   <div id="lobbyActions" hidden>
     <button id="takeover" class="primary" hidden>{{takeSeat}}</button>
     <button id="leaveLobby" hidden>{{leaveRoom}}</button>
+    <button id="requeue" class="primary" hidden>{{roomAgain}}</button>
+    <button id="localInstead" hidden>{{playOffline}}</button>
     <button id="retry" hidden>{{roomRetry}}</button>
   </div>
 </section>

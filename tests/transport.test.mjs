@@ -84,7 +84,7 @@ test('workers • queue past reveal preserves ticket, skips early debit, settles
     const room=new Table(launch,()=>seed)
     const client={send(){}}
     room.join(client,{name:'Player',role:'mage'})
-    room.receive(client,{type:'start',game:room.id},0)
+    room.lock(0)
     room.tick(3000)
     for(const [seq,action] of [{type:'pick',choice:'left'},{type:'percent',value:50}].entries())
       room.receive(client,{type:'edit',action,seq:seq+1,round:1,game:room.id},3100)
@@ -117,7 +117,7 @@ test('chat • per-seat deltas match visible tail, hidden eviction, resync and o
   })
   const [a,b,c]=clients
   const send=(peer,msg,time=3000)=>table.receive(peer,{...msg,game:table.id},time)
-  send(a,{type:'start'},0)
+  table.lock(0)
   table.tick(3000)
   send(a,{type:'mute',id:1,muted:true})
   const lines=[]
@@ -141,4 +141,18 @@ test('chat • per-seat deltas match visible tail, hidden eviction, resync and o
   assert.equal(a.last.seq,seq)
   send(a,{type:'mute',id:1,muted:false})
   assert.deepEqual(a.last.lines,b.last.lines)
+})
+
+test('B2.1 • only the two public pages are served, with independent validators',()=>{
+  const serve=servePage('online','offline')
+  function request(url,tag) {
+    const res={writeHead(status,h){this.status=status;this.tag=h?.ETag;return this},end(body){this.body=body?.toString()}}
+    serve({url,method:'GET',headers:{'if-none-match':tag}},res)
+    return res
+  }
+  const root=request('/'),local=request('/local',root.tag)
+  assert.equal(root.body,'online')
+  assert.equal(local.body,'offline')
+  assert.equal(request('/local',local.tag).status,304)
+  assert.equal(request('/developer.html').status,404)
 })

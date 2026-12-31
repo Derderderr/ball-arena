@@ -4,9 +4,10 @@ import { t, type Key } from '../i18n/text.ts'
 import { edit, lock, payout, type Edit } from '../match/prediction.ts'
 import type { Battle } from '../simulation/model.ts'
 import { el, icon, input, node, spectator } from '../ui/watch.ts'
-import { player } from '../ui/profile.ts'
+import { hall } from '../ui/hall.ts'
+import { player, profileEditor, savePlayer } from '../ui/profile.ts'
 import { hear, playSound, unlock } from '../ui/sound.ts'
-import { finalBoard, scoreboard, setSeats, self, type Presence, type Snapshot } from '../ui/score.ts'
+import { avatar, playerName, finalBoard, scoreboard, setSeats, self, type Presence, type Snapshot } from '../ui/score.ts'
 import { predictions } from '../ui/predictions.ts'
 import { presentation } from '../ui/presentation.ts'
 import { Playback, progressAt } from './playback.ts'
@@ -14,21 +15,29 @@ import type { Starter } from '../content/catalog.ts'
 
 type Guest={name:string,role:Starter}
 type Message={type:'offer',game:string,round:number,phase:Snapshot['phase']|'lobby'|'countdown',balance:number}|
-  {type:'lobby',game:string,seats:Guest[],self:number,locked:boolean}|
+  {type:'lobby',game:string,seats:Guest[],self:number,locked:boolean,seconds?:number}|
+  {type:'waiting',game:string,elapsed:number}|
+  {type:'matching',game:string,seconds:number}|
+  {type:'rematch',game:string,seconds:number,ready:number[]}|
+  {type:'transfer',game:string}|
   {type:'countdown',game:string,seconds:number}|
   ChatPacket|
   {type:'state',game:string,seq:number,ack:number,percent:number,view:Snapshot,battle:Battle,presence:Presence[]}
 
-const game=el('game'),lobby=el('lobby'),join=el('joinForm'),launch=el('launch') as HTMLButtonElement
-const hint=el('roomHint'),guest=input('guest'),message=input('message')
+const game=el('game'),lobby=el('lobby'),title=el('roomTitle')
+const hint=el('roomHint'),message=input('message')
+const marks=new Map<number,HTMLElement>()
+const ready=input('ready')
+let prepared=false,offlineRequested=false
 const sync=node('span')
 sync.id='sync'
 el('phase').after(sync)
 const served=location.protocol==='http:' && location.hostname==='127.0.0.1'
-join.hidden=!served
+const menu=hall(true)
+profileEditor(()=>{})
 el('startHelp').hidden=served
 if(!served) hint.textContent=t('roomFile')
-guest.value=player.name
+
 const watch=spectator(()=>{})
 const present=presentation(watch,8)
 const controls=predictions(action=>{
@@ -90,7 +99,31 @@ function render(now:number) {
 
 function receive(m:Message) {
   if(gameId && m.game!==gameId) return
-  if(m.type==='offer') {
+  if(m.type==='transfer') {
+    resetMatch()
+    showQueue()
+  } else if(m.type==='waiting') {
+    title.textContent=t('roomCapacity')
+    hint.textContent=t('roomElapsed',{seconds:m.elapsed})
+    el('lobbyActions').hidden=el('localInstead').hidden=el('leaveLobby').hidden=false
+    el('localInstead').classList.toggle('primary',m.elapsed>=10)
+  } else if(m.type==='matching') {
+    hint.textContent=t('roomSearch',{seconds:m.seconds})
+  } else if(m.type==='rematch') {
+    if(current?.phase!=='final') return
+    const open=m.seconds>0
+    prepared=m.ready.includes(self)
+    for(const [id,marker] of marks) marker.hidden=!open || !m.ready.includes(id)
+    el('windowTime').textContent=open?t('roomWindow',{seconds:m.seconds}):t('roomReadOnly')
+    ready.textContent=t(prepared?'roomCancelReady':'roomContinue')
+    ready.hidden=message.disabled=!open
+    ready.disabled=false
+    if(!open) {
+      chat.close()
+      link.stop()
+    }
+  } else if(m.type==='offer') {
+    title.textContent=t('takeSeat')
     gameId=m.game
     const phase=m.phase==='lobby'?t('roomTitle'):m.phase==='countdown'?t('roomCountdown'):t(m.phase)
     hint.textContent=t('roomOffer',{phase:m.round?t('roomOfferRound',{round:m.round,phase}):phase,balance:m.balance})
@@ -104,7 +137,10 @@ function receive(m:Message) {
     el('lobbyActions').hidden=el('leaveLobby').hidden=false
     el('connecting').hidden=el('reconnect').hidden=true
     lobby.inert=false
-    hint.textContent=t('roomTip')
+    el('localInstead').hidden=true
+    el('leaveLobby').textContent=t(locked?'leaveRoom':'roomCancel')
+    title.textContent=t(locked?'roomCountdown':'roomTitle')
+    hint.textContent=locked?'':t('roomSearch',{seconds:m.seconds??15})
     gameId=m.game
     seats=distinguish(m.seats)
     chat.roster(seats)
@@ -115,8 +151,11 @@ function receive(m:Message) {
       row.append(icon(p.role),node('strong',p.name),node('small',id===self?t('you'):''))
       return row
     }))
-    launch.hidden=false
-    launch.disabled=m.locked
+    if(locked) for(let i=seats.length;i<8;i++) {
+      const row=node('div','','bot')
+      row.append(avatar(i),node('strong',playerName(i)))
+      el('guests').append(row)
+    }
   } else if(m.type==='countdown') {
     hint.textContent=t('roomLocked',{seconds:m.seconds})
   } else if(m.type==='chat' || m.type==='chatDelta' || m.type==='chatRejected') {
@@ -136,6 +175,7 @@ function receive(m:Message) {
     const now=lastState=performance.now(),v=m.view
     if(!current) {
       scores=scoreboard(chat.portrait)
+      menu.hide()
       lobby.hidden=true
       game.hidden=false
       requestAnimationFrame(render)
@@ -158,10 +198,20 @@ function receive(m:Message) {
       chat.close()
       message.disabled=true
       watch.closeDamage()
-      if(v.phase==='final') finalBoard(v)
+      if(v.phase==='final') {
+        marks.clear()
+        finalBoard(v,undefined,(id,row)=>{
+          if(id>=seats.length) return
+          const marker=node('small',t('roomReady'),'prepared')
+          marker.hidden=true
+          row.children[2].append(marker)
+          marks.set(id,marker)
+        })
+        el('postChat').append(el('chat'))
+      }
       if(prompt.open) prompt.close()
-      link.stop()
       if(v.phase==='failed') {
+        link.stop()
         link.forget()
         ended('failedHelp')
       }
@@ -178,6 +228,7 @@ function pause(elapsed:number) {
     el('predictions').inert=true
     message.disabled=true
     lobby.inert=true
+    ready.disabled=true
     if(current) controls(current,true)
   }
   const age=performance.now()-lastState
@@ -194,6 +245,15 @@ function pause(elapsed:number) {
 }
 
 function ended(reason:Key) {
+  if(reason==='roomLeft') {
+    if(offlineRequested) return location.assign('/local')
+    return home()
+  }
+  menu.hide()
+  title.textContent=t('roomClosed')
+  const retryable=reason==='roomTimedOut' || reason==='roomQueueFull'
+  el('requeue').hidden=!retryable
+  el('localInstead').hidden=!retryable && reason!=='roomMaintenance'
   chat.close()
   current=undefined
   stale=true
@@ -204,25 +264,49 @@ function ended(reason:Key) {
   el('connecting').hidden=el('reconnect').hidden=true
   el('guests').replaceChildren()
   el('population').textContent=''
-  launch.hidden=join.hidden=el('takeover').hidden=el('leaveLobby').hidden=true
+  el('takeover').hidden=el('leaveLobby').hidden=true
   el('lobbyActions').hidden=el('retry').hidden=false
 }
 
-function home() {
-  link.stop()
-  // Returning while disconnected must also work with the server down.
-  ended('roomTip')
+function resetMatch() {
+  current=previous=undefined
   gameId=''
+  prepared=locked=offlineRequested=false
+  marks.clear()
+  ready.hidden=true
+  el('windowTime').textContent=''
+  el('standings').append(el('chat'))
+  el('history').replaceChildren()
+  el('finalRanks').replaceChildren()
+  el('guests').replaceChildren()
+  el('population').textContent=''
+  el('takeover').hidden=el('localInstead').hidden=el('requeue').hidden=true
+  el('connecting').hidden=el('reconnect').hidden=true
+  el('leaveLobby').hidden=true
+  lobby.inert=game.inert=false
+  playback=new Playback()
+  syncedUntil=0
   watch.closeDamage()
   received=editSeq=0
-  previous=undefined
   pending=[]
   restoring=true
   stale=false
   el('rankRows').replaceChildren()
   chat.reset()
   el('finalScreen').hidden=el('lobbyActions').hidden=el('retry').hidden=true
-  join.hidden=false
+}
+function home() {
+  link.stop()
+  resetMatch()
+  lobby.hidden=true
+  menu.show(!player.online)
+}
+function showQueue() {
+  menu.show(false,true)
+  lobby.hidden=false
+  title.textContent=t('roomTitle')
+  hint.textContent=t('roomTip')
+  el('leaveLobby').textContent=t('roomCancel')
 }
 
 function leave() {
@@ -233,14 +317,23 @@ function leave() {
   send({type:'leave'})
 }
 
-join.onsubmit=e=>{
-  e.preventDefault()
-  if(!served || !guest.value.trim() || join.hidden) return
+el('beginMatch').onclick=()=>{
+  if(!served || !player.online || el('hall').hidden) return
   unlock()
-  join.hidden=true
-  link.begin({name:guest.value.trim(),role:player.role})
+  showQueue()
+  link.begin({name:player.name,role:player.role})
 }
-launch.onclick=()=>{unlock();send({type:'start'})}
+el('requeue').onclick=()=>{home();el('beginMatch').click()}
+el('localInstead').onclick=()=>{
+  if(stale) return location.assign('/local')
+  offlineRequested=true
+  leave()
+}
+ready.onclick=()=>{
+  if(stale || ready.disabled || ready.hidden) return
+  ready.disabled=true
+  send({type:'ready',ready:!prepared})
+}
 el('leaveGame').onclick=()=>{
   if(stale) return
   ;(el('gameSettings') as HTMLDetailsElement).open=false
@@ -256,5 +349,16 @@ el('stay').onclick=()=>prompt.close()
 el('takeover').onclick=()=>{unlock();send({type:'takeover'})}
 el('tryNow').onclick=link.open
 el('goHome').onclick=el('retry').onclick=home
-el('backHome').onclick=()=>{link.forget();home()}
-if(served && link.begin()) join.hidden=true
+el('backHome').onclick=()=>{send({type:'leave'});link.forget();home()}
+if(served && !link.begin()) {
+  if(!player.introduced && location.hash!=='#profile') location.replace('/local#intro')
+  else {
+    if(location.hash==='#profile') {
+      player.introduced=true
+      savePlayer()
+      history.replaceState(null,'','/')
+    }
+    lobby.hidden=true
+    menu.show(!player.online)
+  }
+}

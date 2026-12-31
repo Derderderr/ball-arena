@@ -24,6 +24,7 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   for(const [,id,w,h] of html.matchAll(/<canvas id="(\w+)" width="(\d+)" height="(\d+)"/g)) {
     Object.assign(controls.get(id),{width:Number(w),height:Number(h)})
   }
+  for(const [,tag,id] of html.matchAll(/<([^>]*? id="(\w+)"[^>]*)>/g)) controls.get(id).hidden=/\bhidden(?:\s|$)/.test(tag)
   const get=id=>{assert.ok(controls.has(id),id);return controls.get(id)}
   const canvas={...element(),width:1920,height:870,getContext:()=>g,
     getBoundingClientRect:()=>({left:-60,top:-90,width:1920,height:870}),setPointerCapture(){}}
@@ -32,7 +33,8 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
     'closePath','restore','save','translate','scale','setLineDash','strokeText','fillText']) {
     g[key]=(...args)=>{for(const n of args) if(typeof n==='number') assert.ok(Number.isFinite(n),key)}
   }
-  let tick,now=0,draws=0
+  const frames=new Set()
+  let now=0,draws=0
   class OffscreenCanvas {
     getContext(){return {fillRect(){}}}
   }
@@ -44,7 +46,7 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   }
   let interval
   const env=createContext({WebSocket,window:{innerWidth:1280,innerHeight:720,addEventListener(){},
-    setInterval:fn=>{interval=fn},clearInterval:()=>{interval=undefined}},AudioContext,localStorage,location,Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn},
+    setInterval:fn=>{interval=fn},clearInterval:()=>{interval=undefined}},AudioContext,localStorage,location:location??{protocol:"file:"},history:{replaceState(){}},Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>frames.add(fn),
     ...(seed===undefined?{}:{crypto:{getRandomValues:values=>values.fill(seed)}}),
     Option:class {constructor(text,value){this.text=text;this.value=value}},
     document:{createTextNode:text=>({textContent:text}),querySelector:()=>canvas,getElementById:get,createElement:element}})
@@ -60,6 +62,7 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
   })
   await main.evaluate()
   if(mode==="sandbox") get("toLab").click()
-  if(mode!=="online") assert.ok(draws>=4)
-  return {get,canvas,downloads,poll:time=>{now=time;interval?.()},tick:time=>{now=time;tick(time)}}
+  if(mode==='match' && controls.has('hall') && !get('lesson').hidden) get('leaveLesson').click()
+  if(mode!=='online') assert.ok(draws>=4)
+  return {get,canvas,downloads,draws:()=>draws,poll:time=>{now=time;interval?.()},tick:time=>{now=time;const queue=[...frames];frames.clear();queue.forEach(fn=>fn(time))}}
 }

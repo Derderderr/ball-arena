@@ -2,12 +2,9 @@ import { config } from '../content/config.ts'
 import type { Starter } from '../content/catalog.ts'
 import type { Scene,Spawn } from '../simulation/model.ts'
 import type { Side } from '../simulation/rules.ts'
-import { cells,columns,rows,deploymentCapacity,deploymentColumns,makeCells,nearest } from '../simulation/hex.ts'
+import { allowed,cells,columns,rows,deploymentCapacity,deploymentColumns,makeCells,nearest } from '../simulation/hex.ts'
 
-export function allowed(side:Side,col:number,width=columns) {
-  const depth=deploymentColumns(width)
-  return side==='left'?col<depth:col>=width-depth
-}
+export { allowed }
 
 export function adjust(scene:Scene,side:Side,role:Starter,delta:1|-1) {
   const team=scene.roster.filter(u=>u.side===side)

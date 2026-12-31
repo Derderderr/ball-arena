@@ -73,7 +73,7 @@ test('Empty field • finite HUD and normal outcomes on first step',()=>{
   }
 })
 test('Packed HTML • preset switching, JSON, grid resize, clear and subtle effects',async()=>{
-  const {get,downloads}=await openSample('dist/ball-arena.html')
+  const {get,downloads}=await openSample('dist/developer.html')
   const click=id=>get(id).onclick()
   const choose=id=>{get('scenario').value=id;get('scenario').onchange()}
   async function upload(id,blob) {
@@ -119,7 +119,7 @@ test('Packed HTML • preset switching, JSON, grid resize, clear and subtle effe
 })
 
 test('Mage area includes the center on the card and keeps distance-based v4 settings',async()=>{
-  const {get}=await openSample('dist/ball-arena.html')
+  const {get}=await openSample('dist/developer.html')
   get('tune').onclick()
   get('unitTabs').children[Object.keys(defaults.units).indexOf('mage')+1].onclick()
   assert.equal(get('edit-shotBlast').value,'1')
@@ -136,7 +136,7 @@ test('Mage area includes the center on the card and keeps distance-based v4 sett
 })
 
 test('G45 • deployment capacity disables adding only on a full side, failed shrink preserves lineup',async()=>{
-  const {get,downloads}=await openSample('dist/ball-arena.html')
+  const {get,downloads}=await openSample('dist/developer.html')
   const upload=async(id,data)=>{
     get(id).files=[new Blob([JSON.stringify(data)])]
     await get(id).onchange()
@@ -167,7 +167,7 @@ test('G45 • deployment capacity disables adding only on a full side, failed sh
 })
 
 test('A4 • whole attack and defense nudges preserve decimal settings from older builds',async()=>{
-  const {get}=await openSample('dist/ball-arena.html')
+  const {get}=await openSample('dist/developer.html')
   get('tune').click()
   get('unitTabs').children[1].click()
   assert.equal(get('edit-statDefense').step,'1')
@@ -253,7 +253,7 @@ test('A4 • rate and movement cannot exceed one action or tile per step, speed 
 })
 
 test('A4 • quick actions preview and scope, legacy characters restore original timing',async()=>{
-  const {get,downloads}=await openSample('dist/ball-arena.html')
+  const {get,downloads}=await openSample('dist/developer.html')
   get('tune').click()
   get('unitTabs').children[1].click()
   const quick=get('quickActions'),facts=()=>get('facts').children.map(e=>e.textContent)

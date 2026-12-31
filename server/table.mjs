@@ -13,6 +13,12 @@ function valid(action) {
   return action?.type==='percent' && Number.isInteger(action.value) && action.value>=0 && action.value<=100
 }
 
+export function validProfile(msg) {
+  if(typeof msg?.name!=='string' || !starters.includes(msg.role)) return false
+  const name=msg.name.trim()
+  return !!name && name.length<=16 && !/[\u0000-\u001f\u007f]/.test(name)
+}
+
 // Seats survive transport loss after the roster locks. Only clients in the map can act.
 export class Table {
   constructor(launch=launchBattle,seed=()=>randomBytes(4).readUInt32LE(),ledger) {
@@ -55,7 +61,7 @@ export class Table {
     }
   }
   lobby(client,p) {
-    this.send(client,{type:'lobby',game:this.id,self:p.id,seats:this.names,locked:!!this.start})
+    this.send(client,{type:'lobby',game:this.id,self:p.id,seats:this.names,locked:!!this.start,seconds:this.start?undefined:this.remaining})
   }
   roster() {
     this.seats.forEach((p,i)=>p.id=i)
@@ -64,9 +70,8 @@ export class Table {
   }
   join(client,msg) {
     if(this.start || this.finished || this.seats.length>=8 || this.clients.has(client)) return false
-    if(typeof msg.name!=='string' || !starters.includes(msg.role)) return false
+    if(!validProfile(msg)) return false
     const name=msg.name.trim()
-    if(!name || name.length>16 || /[\u0000-\u001f\u007f]/.test(name)) return false
     const guest=msg.guest??randomUUID()
     if(this.seats.some(p=>p.guest===guest)) return false
     const p={name,role:msg.role,ack:0,chatCredit:6000,muted:new Set(),guest,token:randomUUID(),owner:msg.owner,client}
@@ -83,13 +88,13 @@ export class Table {
   }
   resume(client,msg,now,confirm=false) {
     this.advance(now)
-    if(this.finished || msg.game!==this.id || now>=this.deadline) return 'expired'
+    if((this.finished && !this.results) || msg.game!==this.id || now>=this.deadline) return 'expired'
     const p=this.seats.find(p=>p.guest===msg.guest && p.token===msg.token && !p.left)
     if(!p) return 'expired'
     if(p.owner!==msg.owner) {
       if(msg.retry) return 'moved'
       if(p.client && !confirm) {
-        const v=this.room?.view(p.id)
+        const v=this.results?.[p.id]??this.room?.view(p.id)
         this.send(client,{type:'offer',game:this.id,round:v?.round??0,
           phase:v?.phase??(this.start?'countdown':'lobby'),balance:v?.players[p.id].balance??1000})
         return 'offer'
@@ -109,24 +114,42 @@ export class Table {
     this.advance(now)
     this.grant(client,p)
     this.lobby(client,p)
-    if(this.start && !this.room) this.countdown(client,now)
+    if(this.start && !this.room && !this.results) this.countdown(client,now)
     this.chatView(client,p)
-    if(this.room) this.state(client,p,++this.sequence)
+    if(this.room || this.results) this.state(client,p,++this.sequence)
+    if(this.results) this.status(now,client)
     return 'joined'
+  }
+  lock(at) {
+    if(this.start || this.finished || !this.clients.size) return
+    this.start=at+3000
+    this.roster()
+    this.countdownAll(at)
+  }
+  matchTime(now) {
+    if(this.start || this.finished) return
+    if(now>=this.matchUntil) return this.lock(this.matchUntil)
+    const seconds=Math.ceil((this.matchUntil-now)/1000)
+    if(seconds===this.remaining) return
+    this.remaining=seconds
+    for(const client of this.clients.keys()) this.send(client,{type:'matching',game:this.id,seconds})
   }
   receive(client,msg,now) {
     const seat=this.clients.get(client)
-    if(!seat || !msg || msg.game!==this.id || this.finished) return
-    if(msg.type==='start' && !this.start) {
-      this.start=now+3000
-      this.roster()
-      return
+    if(!seat || !msg || msg.game!==this.id) return
+    if(this.finished) {
+      if(!this.results || now>=this.rematchUntil) return
+      if(msg.type==='ready' && typeof msg.ready==='boolean' && !!seat.ready!==msg.ready) {
+        seat.ready=msg.ready
+        this.status(now)
+      }
+      if(!['chat','chatSnapshot','mute'].includes(msg.type)) return
     }
     if(msg.type==='leave') {
       this.leave(client,now,true)
       return
     }
-    if(!this.room) return
+    if(!this.room && !this.results) return
     if(msg.type==='snapshot' && this.streams.has(client)) {
       this.streams.set(client,{})
       return
@@ -189,12 +212,12 @@ export class Table {
     if(end!=='final' && end!=='failed') return
     this.finished=true
     this.cancel?.()
-    if(now<this.deadline) this.expires=now+60000
+    if(end==='final' && now<this.deadline) this.expires=now+60000
     const seq=++this.sequence
     for(const [client,p] of this.clients) this.state(client,p,seq)
   }
   state(client,p,seq) {
-    const view=this.room.view(p.id)
+    const view=this.results?.[p.id]??this.room.view(p.id)
     const presence=this.seats.map(s=>s.left?'left':s.client?'online':'offline')
     const percent=view.draft?.amount && view.round===p.round?p.percent:0
     const payload=JSON.stringify({type:'state',game:this.id,seq,ack:p.ack,percent,view,presence})
@@ -214,16 +237,16 @@ export class Table {
   countdown(client,now) {
     this.send(client,{type:'countdown',game:this.id,seconds:Math.ceil((this.start-now)/1000)})
   }
+  countdownAll(now) {
+    const seconds=Math.ceil((this.start-now)/1000)
+    if(seconds!==this.seconds) for(const client of this.clients.keys()) this.countdown(client,now)
+    this.seconds=seconds
+  }
   tick(now) {
     if(!this.start || this.finished) return
     this.advance(now)
     if(this.finished) return
-    if(!this.room) {
-      const seconds=Math.ceil((this.start-now)/1000)
-      if(seconds!==this.seconds) for(const client of this.clients.keys()) this.countdown(client,now)
-      this.seconds=seconds
-      return
-    }
+    if(!this.room) return this.countdownAll(now)
     const seq=++this.sequence
     for(const [client,p] of this.clients) {
       if(client.bufferedAmount>256*1024) continue
@@ -255,18 +278,21 @@ export class Table {
       }
     }
   }
-  results() {
-    // Retain only each seat's public result, its own history and the final drawing sample.
-    const records=new Map()
-    if(this.expires) for(const p of this.seats) {
-      if(p.left) continue
-      const messages=[]
-      const out={send:raw=>messages.push(raw)}
-      this.lobby(out,p)
-      this.chatView(out,p)
-      this.state(out,p,this.sequence)
-      records.set(p.token,{guest:p.guest,messages})
-    }
-    return {expires:this.expires,records}
+  freeze(now) {
+    // Keep only private scorecards and the final drawing sample for reconnects.
+    this.results=this.seats.map(p=>this.room.view(p.id))
+    this.frames=[this.frames.at(-1)]
+    this.room=this.cancel=undefined
+    for(const peer of this.clients.keys()) if(this.streams.has(peer)) this.streams.set(peer,{})
+    this.rematchUntil=now+10000
+    this.status(now)
+  }
+  status(now,only) {
+    const seconds=Math.max(0,Math.ceil((this.rematchUntil-now)/1000))
+    const ready=this.seats.filter(p=>p.ready && p.client).map(p=>p.id)
+    const message={type:'rematch',game:this.id,ready,seconds}
+    if(only) return this.send(only,message)
+    this.remaining=seconds
+    for(const client of this.clients.keys()) this.send(client,message)
   }
 }

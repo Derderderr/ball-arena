@@ -88,7 +88,7 @@ test('Seed 7 • sound on and off match every step through All classes',()=>{
 
 test('Packed controls • mute stops active sound, reset and replay do not leak voices',async()=>{
   let ctx
-  const {get,tick}=await openSample('dist/ball-arena.html',class extends Context {
+  const {get,tick}=await openSample('dist/developer.html',class extends Context {
     constructor(){super();ctx=this}
   })
   get('mix').value='quiet'
@@ -118,7 +118,7 @@ test('Packed controls • mute stops active sound, reset and replay do not leak 
 })
 
 test('Packed controls • denied audio initialization leaves battle playable',async()=>{
-  const {get,tick}=await openSample('dist/ball-arena.html',class {constructor(){throw Error('denied')}})
+  const {get,tick}=await openSample('dist/developer.html',class {constructor(){throw Error('denied')}})
   get('mute').checked=false
   get('play').onclick()
   tick(1000)

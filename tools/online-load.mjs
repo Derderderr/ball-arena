@@ -2,22 +2,24 @@
 import assert from 'node:assert/strict'
 import { mkdtempSync,rmSync,statSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { randomUUID } from 'node:crypto'
+import { Hall } from '../server/hall.mjs'
 import { Ledger } from '../server/ledger.mjs'
 import { Table } from '../server/table.mjs'
 import { audit,inspect } from '../server/audit.mjs'
 import { compute } from '../server/frames.mjs'
 
 const [mode='burst',count=5,humans=8,first=7]=process.argv.slice(2).map((v,i)=>i?Number(v):v)
-if(!['burst','stagger','match'].includes(mode) || !Number.isInteger(count) || count<1 || count>20 ||
+if(!['burst','stagger','match','hall'].includes(mode) || !Number.isInteger(count) || count<1 || count>50 ||
   ![1,8].includes(humans) || !Number.isSafeInteger(first) || first<0 || first+count>2**32)
-  throw Error('online-load [burst|stagger|match] [1..20] [1|8] [seed]')
+  throw Error('online-load [burst|stagger|match|hall] [1..50] [1|8] [seed]')
 const dir=mkdtempSync('.qa-load-')
 const ledger=new Ledger(dir+'/ledger.sqlite')
 const clock=()=>performance.now()
 const round=x=>Number(x.toFixed(2))
 const stats=values=>{
   const v=[...values].sort((a,b)=>a-b)
-  return {p50:round(v[Math.ceil(v.length/2)-1]),p95:round(v[Math.ceil(.95*v.length)-1]),max:round(v.at(-1))}
+  return {p50:round(v[Math.ceil(v.length/2)-1]),p95:round(v[Math.ceil(.95*v.length)-1]),p99:round(v[Math.ceil(.99*v.length)-1]),max:round(v.at(-1))}
 }
 const rss=()=>process.memoryUsage.rss()/1048576
 const initial=rss()
@@ -33,7 +35,7 @@ function setup(seed,launch) {
     }}
     assert.ok(table.join(client,{name:'Test'+i,role:'archer',delta:1}))
   }
-  table.receive(table.seats[0].client,{game:table.id,type:'start'},0)
+  table.lock(0)
   return table
 }
 function input(table,at) {
@@ -103,6 +105,65 @@ async function startLoad() {
     playbackTicks:frames,batchMs:stats(ticks),over100ms:ticks.filter(v=>v>100).length}
 }
 
+// Match full parties through real routing, then exercise the first round and audit
+// the early close. The clock is virtual except while waiting for worker results.
+async function hallLoad() {
+  if(humans!==8) throw Error('hall requires 8 human seats')
+  let seed=first
+  const ready=[],ticks=[]
+  const hall=new Hall({ledger,limits:{rooms:count,waiting:0},create(){
+    const n=seed++
+    const table=new Table(undefined,()=>n,ledger)
+    const launch=table.launch
+    table.launch=(scene,done,fail)=>launch(scene,result=>{
+      done(result)
+      ready.push(clock()-start)
+      sample()
+    },fail)
+    return table
+  }})
+  const admission=clock()
+  for(let i=0;i<count*humans;i++) {
+    const peer={send(raw){bytes+=Buffer.byteLength(raw);packets++},close(code){assert.equal(code,4003)}}
+    hall.receive(peer,{type:'join',owner:randomUUID(),guest:randomUUID(),name:'Seat'+i,role:'archer',delta:1,chatDelta:1},0)
+  }
+  const admissionMs=round(clock()-admission)
+  const tables=[...hall.rooms.values()]
+  assert.equal(tables.length,count)
+  assert.ok(tables.every(t=>t.start===3000 && t.seats.length===8))
+  const start=clock()
+  hall.tick(3000)
+  for(const room of tables) {
+    for(const p of room.seats) {
+      const edit={type:'edit',game:room.id,round:1}
+      hall.receive(p.client,{...edit,seq:1,action:{type:'pick',choice:'left'}},3001)
+      hall.receive(p.client,{...edit,seq:2,action:{type:'percent',value:50}},3001)
+    }
+  }
+  while(ready.length<count) {
+    const elapsed=clock()-start
+    if(elapsed>=23000) throw Error('Exceeded preparation window')
+    hall.tick(3002+elapsed)
+    await sleep(100)
+  }
+  hall.tick(23000)
+  const frames=Math.min(100,...tables.map(room=>room.frames.length-1))
+  for(let i=0;i<frames;i++) {
+    const now=clock()
+    hall.tick(26000+i*100)
+    ticks.push(clock()-now)
+    sample()
+  }
+  for(const table of tables) {
+    for(const peer of [...table.clients.keys()]) hall.receive(peer,{game:table.id,type:'leave'},26000+frames*100)
+  }
+  hall.tick(180000)
+  assert.equal(hall.rooms.size,0)
+  assert.equal(hall.guests.size,0)
+  for(const table of tables) check(table,1,'early')
+  return {admissionMs,readyMs:stats(ready),batchMs:stats(ticks),over100ms:ticks.filter(v=>v>100).length}
+}
+
 // Whole matches use synchronous compute to isolate payload and CPU work from worker startup.
 function matches() {
   const mb=[],seconds=[]
@@ -129,7 +190,7 @@ function matches() {
 try {
   ledger.start()
   const cpu=process.cpuUsage(),start=clock()
-  const data=mode==='match'?matches():await startLoad()
+  const data=mode==='match'?matches():mode==='hall'?await hallLoad():await startLoad()
   const used=process.cpuUsage(cpu)
   ledger.db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   console.log(JSON.stringify({mode,count,humans,first,...data,packets,bytes,

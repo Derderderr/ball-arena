@@ -1,7 +1,6 @@
 import { starters } from '../content/catalog.ts'
 import type { Scene } from '../simulation/model.ts'
-import { makeCells, deploymentCapacity } from '../simulation/hex.ts'
-import { allowed } from './editor.ts'
+import { makeCells, deploymentCapacity, allowed } from '../simulation/hex.ts'
 import { arenaControls,roles,unitControls,validNumber,validSettings,type Control,type Settings } from './balance.ts'
 
 export type Scope='arena'|'characters'|'settings'

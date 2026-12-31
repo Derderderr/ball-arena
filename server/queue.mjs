@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import { capacity } from './capacity.mjs'
 
 const spawn=scene=>new Worker(new URL('./worker.mjs',import.meta.url),{workerData:scene})
 
@@ -43,5 +44,5 @@ export function workerQueue(limit,create=spawn) {
     }
   }
 }
-export const workerLimit=2
+export const workerLimit=capacity().workers
 export const launchBattle=workerQueue(workerLimit)

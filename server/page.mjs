@@ -15,14 +15,23 @@ function encoding(header='') {
 }
 
 // Only the static application shell is cacheable. All encodings share a weak validator.
-export function servePage(html) {
+export function servePage(html,local) {
+  const onlinePage=page(html),localPage=local && page(local)
+  return (req,res)=>{
+    if(!['GET','HEAD'].includes(req.method)) return res.writeHead(404).end()
+    if(req.url==='/') return onlinePage(req,res)
+    if(req.url==='/local' && localPage) return localPage(req,res)
+    return res.writeHead(404).end()
+  }
+}
+
+function page(html) {
   const identity=Buffer.from(html)
   const bodies={identity,gzip:gzipSync(identity),
     br:brotliCompressSync(identity,{params:{[constants.BROTLI_PARAM_QUALITY]:4}})}
   const etag='W/"'+createHash('sha256').update(identity).digest('hex')+'"'
   const headers={'Cache-Control':'private, no-cache',Vary:'Accept-Encoding',ETag:etag}
   return (req,res)=>{
-    if(req.url!=='/' || !['GET','HEAD'].includes(req.method)) return res.writeHead(404).end()
     const format=encoding(req.headers['accept-encoding'])
     if(!format) return res.writeHead(406,{Vary:'Accept-Encoding'}).end()
     const tags=(req.headers['if-none-match']??'').split(',').map(tag=>tag.trim().replace(/^W\//,''))
