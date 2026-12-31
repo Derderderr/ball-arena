@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>{{title}} · {{localMatch}}</title>
 <style>/*STYLE*/</style>
@@ -184,7 +184,9 @@
       <button id="beginLesson">{{learn}}</button>
     </div>
     <div id="observatory" class="sidePanel">
-      <div class="panelTitle"><span id="readTitle">{{inspect}}</span><button id="unselect" hidden aria-label="{{cancel}}">×</button></div>
+      <div class="panelTitle"><span id="readTitle">{{inspect}}</span><button id="prevFighter" aria-label="{{prevFighter}}">‹</button>
+        <button id="nextFighter" aria-label="{{nextFighter}}">›</button>
+        <button id="unselect" hidden aria-label="{{cancel}}">×</button></div>
       <div id="inspection">
         <div id="fighterCard" hidden>
           <div class="cardTop">
@@ -216,7 +218,9 @@
       </div>
       <div class="courtSlot">
         <div id="ring">
-          <div class="field" id="world"><canvas id="arena" width="1920" height="870" aria-label="{{field}}"></canvas></div>
+          <div class="cameraCrop">
+            <div class="field" id="world"><canvas id="arena" width="1920" height="870" aria-label="{{field}}"></canvas></div>
+          </div>
           <span id="demoTag">{{demo}}</span>
           <div id="verdict" hidden></div>
           <button id="fitView" aria-label="{{fitView}}" title="{{fitView}}" hidden>
@@ -242,7 +246,7 @@
             <div id="stakeEditor" role="group" aria-label="{{ratio}}">
               <div class="sliderLine">
                 <input type="range" id="fraction" min="0" max="100" step="1" value="0" aria-label="{{ratio}}">
-                <output for="fraction" id="stakeValue"></output>
+                <output for="fraction" id="stakeValue" tabindex="0"></output>
               </div>
               <div id="quickAmounts"></div>
             </div>
@@ -256,7 +260,7 @@
       <div id="rankRows"></div>
     </div>
   </div>
-  <div class="rails"><button id="openInfo">{{inspect}}</button><button id="openRanks">{{standings}}</button></div>
+  <div class="rails"><button id="openInfo">{{inspect}}</button><button id="openRanks" aria-controls="standings" aria-expanded="false">{{standings}}</button></div>
   <section id="damageWindow" role="dialog" aria-labelledby="damageTitle" hidden>
     <div class="damageHead">
       <strong id="damageTitle" tabindex="0" title="{{moveDamage}}">{{damageBoard}}</strong>

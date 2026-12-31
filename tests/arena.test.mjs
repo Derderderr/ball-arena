@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { scenes,mirror } from '../src/debug/scenes.ts'
 import { adjust,relocate,fitScene,allowed } from '../src/debug/editor.ts'
-import { cells,columns,nearest } from '../src/simulation/hex.ts'
+import { deploymentCapacity, cells,columns,nearest } from '../src/simulation/hex.ts'
 import { beginMatchBattle } from '../src/match/battle.ts'
 import { begin } from '../src/simulation/model.ts'
 import { applySettings,defaults } from '../src/debug/balance.ts'
@@ -36,7 +36,7 @@ test('B36 • swap allies, forbid the center, allow a 21st starter only in sandb
 test('Resizing keeps each side legal and handles collisions without losing units',()=>{
   let scene=scenes.hexCrowd
   try {
-    for(const width of [30,40,20]){
+    for(const width of [18,30,40,20]){
       const old=columns
       applySettings({...defaults,arena:{...defaults.arena,width}})
       scene=fitScene(scene,old)
@@ -58,4 +58,22 @@ test('Reject legacy JSON, duplicate tiles, fractional or off-board positions',()
     Object.assign(bad.scene.roster[0],patch)
     assert.throws(()=>readFile(JSON.stringify(bad)))
   }
+})
+
+test('B2.3 • small sandbox accepts every tile on the correct half only',()=>{
+  assert.equal(deploymentCapacity(18),72)
+  const settings=structuredClone(defaults)
+  settings.arena.width=19
+  assert.throws(()=>applySettings(settings))
+  settings.arena.width=18
+  try {
+    applySettings(settings)
+    const roster=cells.map(({col,x,y})=>({side:col<9?'left':'right',role:'swordsman',x,y}))
+    const data={name:'All',width:18,scene:{seed:7,roster}}
+    const file=lineupFile(data)
+    assert.deepEqual(readFile(JSON.stringify(file)),data)
+    file.scene.roster[8].side='right'
+    file.scene.roster[9].side='left'
+    assert.throws(()=>readFile(JSON.stringify(file)))
+  } finally {applySettings(defaults)}
 })

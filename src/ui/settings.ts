@@ -1,7 +1,7 @@
 import { download,picker } from './files.ts'
 import { readFile,settingsFile,type Scope } from '../debug/files.ts'
 import { type Role } from '../content/catalog.ts'
-import { columns,rowCount } from '../simulation/hex.ts'
+import { gridWidths,columns,rowCount } from '../simulation/hex.ts'
 import { timing } from '../content/config.ts'
 import { describe } from '../content/describe.ts'
 import { roles,defaults,applySettings,arenaControls,unitControls,validNumber,validMana,prepare,castSteps,type Control } from '../debug/balance.ts'
@@ -90,6 +90,15 @@ export function settings(pause:()=>void,restart:(oldWidth:number)=>void) {
       : field
     const label=document.createElement('label')
     label.textContent=t(f.label)
+    if(f.label==='arenaWidth') {
+      const select=document.createElement('select')
+      select.id='edit-'+f.label
+      for(const width of gridWidths) select.add(new Option(width+' × '+rowCount(width),String(width)))
+      select.value=String(f.value)
+      select.onchange=()=>{f.set(Number(select.value));preview()}
+      label.append(select)
+      return label
+    }
     const control=document.createElement('input')
     control.type='number'
     control.id='edit-'+f.label

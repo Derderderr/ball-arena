@@ -2,7 +2,7 @@ import { starters } from '../content/catalog.ts'
 import { t } from '../i18n/text.ts'
 import { draw } from '../rendering/arena.ts'
 import { step } from '../simulation/battle.ts'
-import { cells, columns } from '../simulation/hex.ts'
+import { cells, columns, matchWidth, resize } from '../simulation/hex.ts'
 import { begin, type Scene } from '../simulation/model.ts'
 import { HZ } from '../simulation/rules.ts'
 import { player, savePlayer } from './profile.ts'
@@ -11,6 +11,7 @@ import { el, input } from './watch.ts'
 // Avoid summons so that the six-unit limit also holds mid-fight.
 const cast=starters.filter(role=>role!=='summoner')
 export function exhibition() {
+  resize(matchWidth)
   const seed=crypto.getRandomValues(new Uint32Array(1))[0]
   const roster:Scene['roster']=[]
   const row=Math.random()<.5?2:6

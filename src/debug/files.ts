@@ -1,6 +1,6 @@
 import { starters } from '../content/catalog.ts'
 import type { Scene } from '../simulation/model.ts'
-import { makeCells, deploymentCapacity, allowed } from '../simulation/hex.ts'
+import { gridWidths, makeCells, deploymentCapacity, allowed } from '../simulation/hex.ts'
 import { arenaControls,roles,unitControls,validNumber,validSettings,type Control,type Settings } from './balance.ts'
 
 export type Scope='arena'|'characters'|'settings'
@@ -80,7 +80,7 @@ export function readFile(text:string,base?:Settings) {
   }
   const {name,width,scene}=data
   check(typeof name==='string' && name.trim() && name.length<=48)
-  check(typeof width==='number' && Number.isInteger(width) && [20,30,40].includes(width))
+  check(typeof width==='number' && Number.isInteger(width) && gridWidths.includes(width))
   object(scene,['seed','roster'])
   const {seed,roster}=scene
   check(typeof seed==='number' && seed===(seed>>>0))

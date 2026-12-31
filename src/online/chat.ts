@@ -19,6 +19,36 @@ export function chatControls(send:(data:object)=>void) {
   let seq=0,waiting=false
   const portraits=new Map<number,HTMLElement>()
 
+  const compact=globalThis.matchMedia?.('(orientation:landscape) and (max-height:590px)')
+  const chat=el('chat') as HTMLDetailsElement,game=el('game'),toast=node('div')
+  toast.id='chatToast'
+  game.append(toast,menu)
+  let final=false
+  function place(post=false) {
+    final=post
+    toast.replaceChildren()
+    const floating=compact?.matches && !post
+    const host=post?el('postChat'):floating?game:el('standings')
+    host.append(chat)
+    chat.open=!floating
+  }
+  compact?.addEventListener('change',()=>place(final))
+  place()
+  chat.ontoggle=()=>{
+    toast.replaceChildren()
+    if(chat.open) lines.scrollTop=lines.scrollHeight
+    else message.blur()
+  }
+  const viewport=window.visualViewport
+  function fitKeyboard() {
+    if(!viewport) return
+    chat.style.setProperty('--visibleTop',viewport.offsetTop+'px')
+    chat.style.setProperty('--visibleHeight',viewport.height+'px')
+  }
+  viewport?.addEventListener('resize',fitKeyboard)
+  viewport?.addEventListener('scroll',fitKeyboard)
+  fitKeyboard()
+
   function options(id:number) {
     if(message.disabled) return
     target=id
@@ -68,11 +98,16 @@ export function chatControls(send:(data:object)=>void) {
         removed=first.getBoundingClientRect().height
         first.remove()
       }
-      if(m.line) lines.append(row(m.line))
+      if(m.line) {
+        lines.append(row(m.line))
+        if(compact?.matches && !final && !chat.open && m.line.id!==self)
+          toast.replaceChildren(node('span',names[m.line.id]+'  '+m.line.text))
+      }
     } else {
       // A new socket has its own sequence, including after takeover.
       seq=m.seq??0
       waiting=false
+      toast.replaceChildren()
       muted=new Set(m.muted)
       for(const [id,button] of portraits) mark(button,id)
       lines.replaceChildren(...m.lines.map(row))
@@ -100,13 +135,19 @@ export function chatControls(send:(data:object)=>void) {
     send({type:'chat',text:message.value})
     message.value=''
   }
+  // Keep the keyboard and send target stationary until the tap completes.
+  el('say').querySelector('button')!.onpointerdown=e=>{
+    if(compact?.matches && document.activeElement===message) e.preventDefault()
+  }
   el('say').onsubmit=e=>{e.preventDefault();submit()}
   function close() {
     if(menu.open) menu.close()
     composing=false
+    toast.replaceChildren()
   }
   function reset() {
     close()
+    place()
     seq=0
     waiting=false
     muted.clear()
@@ -114,5 +155,5 @@ export function chatControls(send:(data:object)=>void) {
     lines.replaceChildren()
     notice.textContent=message.value=''
   }
-  return {portrait,receive,close,reset,roster:(seats:{name:string}[])=>{names=seats.map(p=>p.name)}}
+  return {portrait,receive,close,reset,post:()=>place(true),roster:(seats:{name:string}[])=>{names=seats.map(p=>p.name)}}
 }

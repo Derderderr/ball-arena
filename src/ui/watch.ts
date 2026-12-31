@@ -4,7 +4,7 @@ import { config } from '../content/config.ts'
 import { describe } from '../content/describe.ts'
 import { t } from '../i18n/text.ts'
 import { draw } from '../rendering/arena.ts'
-import { pickCell } from '../rendering/hex.ts'
+import { pickCell, touchFighter } from '../rendering/hex.ts'
 import { body } from '../rendering/sprites.ts'
 import { totals, type Battle, type BattleEvent, type Unit } from '../simulation/model.ts'
 import { scores, type Metric } from '../simulation/report.ts'
@@ -66,6 +66,17 @@ export function spectator(onInspect:()=>void) {
     if(id || type) onInspect()
   }
   el('unselect').onclick=()=>choose()
+  function cycle(direction:number) {
+    // IDs are stable within a side, even when a summon joins later.
+    const order=(['left','right'] as const).flatMap(side=>b.units.filter(u=>u.side===side))
+    const index=order.findIndex(active)
+    for(let i=1;i<=order.length;i++) {
+      const u=order[(index+i*direction+order.length)%order.length]
+      if(u.hp) return choose(u.id)
+    }
+  }
+  el('prevFighter').onclick=()=>cycle(-1)
+  el('nextFighter').onclick=()=>cycle(1)
   world.onpointerdown=e=>{
     world.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -94,10 +105,12 @@ export function spectator(onInspect:()=>void) {
   world.onpointercancel=e=>{pointers.delete(e.pointerId);drag=true}
   world.onpointerleave=()=>{if(hover>=0){hover=-1;drawFrame()}}
   world.onpointerup=e=>{
+    const p=pointers.get(e.pointerId)
     pointers.delete(e.pointerId)
-    if(drag) return
+    if(!p || drag || Math.hypot(p.x-e.clientX,p.y-e.clientY)>=5) return
     const cell=cellAt(e)
-    const id=b.units.find(u=>u.hp && b.hex.cell[u.id]===cell)?.id??0
+    const id=e.pointerType==='touch'?touchFighter(b,canvas.getBoundingClientRect(),e.clientX,e.clientY)
+      :b.units.find(u=>u.hp && b.hex.cell[u.id]===cell)?.id??0
     choose(chosen===id?0:id)
   }
   function hud() {
@@ -256,8 +269,12 @@ export function spectator(onInspect:()=>void) {
   }
   for(const id of ['clearGrid','lowMotion','showBars','lowFx','showNumbers','colorHelp'])
     input(id).onchange=()=>drawFrame(true)
-  for(const [id,cls] of [['openInfo','infoOpen'],['openRanks','ranksOpen']])
-    el(id).onclick=()=>el('game').classList.toggle(cls)
+  el('openInfo').onclick=()=>el('game').classList.toggle('infoOpen')
+  function ranks(open?:boolean) {
+    const visible=el('game').classList.toggle('ranksOpen',open)
+    el('openRanks').setAttribute('aria-expanded',String(visible))
+  }
+  el('openRanks').onclick=()=>ranks()
   return {
     inspectFirst:()=>choose(1),
     replayFrame(state:Battle,fx:BattleEvent[],seek=false) {
@@ -280,7 +297,7 @@ export function spectator(onInspect:()=>void) {
       pointers.clear()
       center(firstRound?openingZoom:preview?Math.min(scale,openingZoom):1)
       el('game').classList.toggle('infoOpen',false)
-      el('game').classList.toggle('ranksOpen',false)
+      if(firstRound || !preview) ranks(false)
     },
     frame(state:Battle,fx:BattleEvent[]) {b=state;events=fx;drawFrame()}
   }

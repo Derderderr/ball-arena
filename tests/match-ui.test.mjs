@@ -10,7 +10,7 @@ const balance=get=>get('rankRows').children[0].children[3].textContent
 const open=()=>openSample('dist/ball-arena.html',undefined,'match',7)
 
 test('Packed predictions • public votes vanish, editing and locking respect time, reveal before debit',async()=>{
-  const {get,tick}=await open()
+  const {get,tick}=await openSample('dist/ball-arena.html',undefined,'match',272)
   const buttons=['Left','Draw','Right'].map(k=>get('votes'+k))
   const votes=()=>buttons.reduce((n,el)=>n+el.children.length,0)
   assert.equal(get('game').hidden,false)
@@ -68,13 +68,13 @@ test('Packed predictions • public votes vanish, editing and locking respect ti
   get('damageList').children.find(row=>row.className==='east').click()
   assert.equal(get('unselect').hidden,false)
   get('unselect').click()
-  tick(31167)
+  tick(28084)
   assert.equal(get('phase').textContent,en.settlement)
   assert.match(get('personal').children[0].textContent,/Refunded.*Balance 1,000/)
-  tick(31767) // Standings animate to the settled balance over 600 ms.
+  tick(28684) // Standings animate to the settled balance over 600 ms.
   assert.equal(balance(get),'1,000')
   assert.match(get('verdict').textContent,/Double KO/)
-  tick(36167)
+  tick(33084)
   assert.ok(get('quickAmounts').children.every(x=>x.disabled && !x.title))
   assert.equal(balance(get),'1,100')
   assert.equal(get('verdict').hidden,true)
@@ -98,13 +98,13 @@ test('G05 • optional mixed board ranks all fighters, includes defeated units a
   tick(32100)
   assert.equal(balance(get),'1,625')
   assert.deepEqual(Array.from(list.children,r=>r.className),['west','east','west','east'])
-  for(const [index,value] of [208,30,26,21].entries()) {
+  for(const [index,value] of [187.225,48,34.775,7].entries()) {
     const [portrait,title,meter]=list.children[index].children
     assert.equal(portrait.width,42)
     assert.match(title.textContent,/#\d+/)
     const [bar,amount]=meter.children
-    assert.equal(amount.textContent,String(value))
-    assert.equal(bar.style.width,100*value/208+'%')
+    assert.equal(amount.textContent,String(Math.round(value)))
+    assert.equal(bar.style.width,100*value/187.225+'%')
   }
   list.children[3].click()
   assert.match(get('cardName').textContent,/Healer/)
@@ -195,7 +195,7 @@ test('G05 • selection follows the fighter when summons join and rankings chang
   const initial=list.children[1]
   initial.click()
   const selected=get('cardName').textContent
-  tick(64000)
+  tick(58000)
   assert.equal(get('cardName').textContent,selected)
   assert.ok(list.children.indexOf(initial)>2)
   assert.ok(list.children.some(row=>row.title.includes('Summoned Swordsman')))
@@ -248,7 +248,7 @@ test('Packed eight rounds • last settlement, immutable recap, clean restart an
 })
 
 test('Packed mode switch • sandbox settings preserved without affecting official match or clock',async()=>{
-  const {get,tick}=await openSample('dist/developer.html',undefined,'match',7)
+  const {get,tick}=await openSample('dist/developer.html',undefined,'match',272)
   get('toLab').click()
   get('tune').click()
   const custom=structuredClone(defaults)
@@ -345,7 +345,7 @@ test('Match camera • zoom out to full artwork and keep it on the next round',a
   assert.equal(world.style.transform,'')
   assert.equal(get('fitView').hidden,true)
   world.onwheel({deltaY:10,preventDefault(){assert.fail('page scroll blocked')}})
-  tick(36167)
+  tick(39250)
   assert.equal(balance(get),'1,100')
   assert.equal(world.style.transform,'')
 })
@@ -462,7 +462,7 @@ test('G40 • tabs rerank without changing selection and summons have their own 
   const list=get('damageList')
   list.children[1].click()
   const selected=get('cardName').textContent
-  tick(64000)
+  tick(58000)
   const totals=[]
   for(const id of ['statHealing','statTaken','statDamage']) {
     get(id).click()
@@ -480,4 +480,41 @@ test('G40 • tabs rerank without changing selection and summons have their own 
   assert.match(owner.children[2].children[0].style.background,/gradient/)
   list.children.find(row=>row.title.includes('Summoned Swordsman')).click()
   assert.match(get('lineageText').textContent,/Summoned by #\d+/)
+})
+
+test('G27–28 • stable side order, pinch, drag, cancel and ranking do not edit a pick',async()=>{
+  const {get,tick}=await openSample('dist/ball-arena.html',undefined,'match',87)
+  for(const id of ['beginMatch','pickLeft','openRanks','showDamage']) get(id).click()
+  get('quickAmounts').children[1].click()
+  const rows=[...get('damageList').children]
+  assert.deepEqual(rows.map(row=>row.className),['west','west','west','east','east'])
+  rows[1].click()
+  const selected=()=>get('cardName').textContent
+  const original=selected()
+  assert.match(original,/#2$/)
+  const world=get('world')
+  Object.assign(world,{clientWidth:520,clientHeight:270})
+  const a={pointerId:1,clientX:100,clientY:100,pointerType:'touch'}
+  const b={...a,pointerId:2,clientX:200},c={...b,clientX:260}
+  get('fitView').click()
+  world.onpointerdown(a);world.onpointerdown(b);world.onpointermove(c)
+  assert.match(world.style.transform,/scale\(1.6\)/)
+  world.onpointerup(c);world.onpointerup(a)
+  world.onpointerdown(a);world.onpointermove({...a,clientX:150});world.onpointerup(a)
+  world.onpointerdown(a);world.onpointercancel(a);world.onpointerup(a)
+  assert.equal(selected(),original)
+  assert.equal(get('fighterCard').hidden,false)
+  get('fitView').click()
+  get('openRanks').click()
+  tick(10000)
+  get('openRanks').click()
+  assert.equal(get('stakeValue').textContent,'50% · 500')
+  for(const id of ['votesLeft','votesDraw','votesRight']) assert.equal(get(id).children.length,0)
+  tick(24000)
+  assert.notEqual(get('damageList').children[0],rows[0])
+  assert.equal(selected(),original)
+  for(const [button,index] of [['nextFighter',2],['nextFighter',3],['prevFighter',2]]) {
+    get(button).click()
+    assert.equal(selected(),rows[index].children[1].textContent)
+  }
 })

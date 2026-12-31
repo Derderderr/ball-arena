@@ -1,11 +1,11 @@
 import { stream } from './random.ts'
 import { starters, type Starter } from '../content/catalog.ts'
-import { makeCells } from '../simulation/hex.ts'
+import { deploymentColumns,makeCells,matchWidth } from '../simulation/hex.ts'
 import type { Scene, Spawn } from '../simulation/model.ts'
 import type { Side } from '../simulation/rules.ts'
 
 export const roundCount=8
-export const scheduleVersion=2
+export const scheduleVersion=3
 export const themeRate=.10
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value))
 export function templateSize(bias:number) {
@@ -61,12 +61,14 @@ function matchup(size:number,rng:Random) {
   return {left,right,themed}
 }
 
-const grid=makeCells(20)
-function deploy(roles:Starter[],side:Side,rng:Random):Spawn[] {
-  const open=grid.filter(c=>c.col<8)
+const legacyGrid=makeCells(20),matchGrid=makeCells(matchWidth)
+function deploy(roles:Starter[],side:Side,rng:Random,width:number):Spawn[] {
+  const grid=width===matchWidth?matchGrid:legacyGrid
+  const depth=deploymentColumns(width)
+  const open=grid.filter(c=>c.col<depth)
   return roles.map(role=>{
     const front=['shield_guard','swordsman','great_axe_warrior'].includes(role)
-    const preferred=open.filter(c=>front?c.col>=5:c.col<5)
+    const preferred=open.filter(c=>front?c.col>=depth-3:c.col<depth-3)
     const chosen=draw(rng()<.8?preferred:open,rng)
     open.splice(open.indexOf(chosen),1)
     const {x,y}=side==='left'?chosen:grid[grid.length-1-chosen.id]
@@ -76,8 +78,9 @@ function deploy(roles:Starter[],side:Side,rng:Random):Spawn[] {
 
 export type Plan={sizeBias:number,template:number,themed:boolean,scene:Scene}
 // Keep the first schedule reproducible for saved diagnostics.
-export function schedule(seed:number,version:1|2=scheduleVersion):Plan[] {
+export function schedule(seed:number,version:1|2|3=scheduleVersion):Plan[] {
   if(!Number.isInteger(seed) || seed<0 || seed>0xffffffff) throw RangeError('Invalid match seed')
+  const width=version===3?matchWidth:20
   let bias=50
   return Array.from({length:roundCount},(_,i)=>{
     const sizeBias=bias
@@ -87,8 +90,8 @@ export function schedule(seed:number,version:1|2=scheduleVersion):Plan[] {
       :clamp(templateSize(bias)+Math.round(roll*11)-(i===0?1:0),2,10)
     const {left,right,themed}=matchup(template,stream(seed,i*4+1))
     const positions=stream(seed,i*4+2)
-    const roster=[...deploy(left,'left',positions),...deploy(right,'right',positions)]
+    const roster=[...deploy(left,'left',positions,width),...deploy(right,'right',positions,width)]
     bias=version===1?clamp(bias+(14-roster.length)*(roster.length>14?7:3)+2,0,100):nextBias(bias,roster.length)
-    return {sizeBias,template,themed,scene:{seed:Math.floor(stream(seed,i*4+3)()*4294967296),roster}}
+    return {sizeBias,template,themed,scene:{width,seed:Math.floor(stream(seed,i*4+3)()*4294967296),roster}}
   })
 }

@@ -6,9 +6,11 @@ import { type Battle, type Effects, type Unit, type Scene } from './model.ts'
 import { HZ, type Side } from './rules.ts'
 
 export const pitch=1.5, blocker=pitch*.30
+export const matchWidth=18
+export const gridWidths:readonly number[]=[18,20,30,40]
 export let columns=20,rows=10
-export const rowCount=(width:number)=>2*Math.round(width/4)
-export const deploymentColumns=(width=columns)=>width*2/5
+export const rowCount=(width:number)=>width===18?8:2*Math.round(width/4)
+export const deploymentColumns=(width=columns)=>width===18?9:width*2/5
 export const deploymentCapacity=(width=columns)=>deploymentColumns(width)*rowCount(width)
 export function allowed(side:Side,col:number,width=columns) {
   const depth=deploymentColumns(width)
@@ -35,7 +37,7 @@ function adjacent() {
 }
 export let neighbors=adjacent()
 export function resize(width:number) {
-  if(![20,30,40].includes(width)) throw RangeError('Invalid grid')
+  if(!gridWidths.includes(width)) throw RangeError('Invalid grid')
   if(width===columns) return
   columns=width
   rows=rowCount(width)
@@ -58,6 +60,7 @@ export function nearest(p:Point) {
 type Travel={from:number,to:number,start:number,duration:number}
 export type Board={version:2, cell:number[], travel:(Travel|undefined)[]}
 export function board(scene:Scene):Board {
+  if(scene.width!==undefined) resize(scene.width)
   const cell=[-1], travel:Board['travel']=[]
   for(const side of ['left','right']) {
     if(scene.roster.filter(u=>u.side===side).length>deploymentCapacity()) throw Error('Hex roster limit')

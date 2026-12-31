@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin as beginHex } from '../src/simulation/model.ts'
-import { pitch, cells, neighbors, steps, route, blocker, contest, hexHeal } from '../src/simulation/hex.ts'
+import { resize, pitch, cells, neighbors, steps, route, blocker, contest, hexHeal } from '../src/simulation/hex.ts'
 import { step, run } from '../src/simulation/battle.ts'
 import { config } from '../src/content/config.ts'
 import { advanceShots, fire } from '../src/simulation/projectiles.ts'
 import { hexScene,hexPresets } from '../src/debug/hex-scenes.ts'
-import { pickCell, camera, zoom } from '../src/rendering/hex.ts'
+import { view } from '../src/rendering/viewport.ts'
+import { schedule } from '../src/match/schedule.ts'
+import { pickCell, touchFighter, camera, zoom } from '../src/rendering/hex.ts'
 import { openSample } from './packed.mjs'
 import { createHash } from 'node:crypto'
 
@@ -271,4 +273,38 @@ test('B19 · default fireball hits only the interceptor, no splash or ground bla
   assert.deepEqual(effects.hits.map(h=>[h.target.id,h.raw]),[[2,7]])
   assert.equal(b.shots.length,0)
   assert.ok(!b.events.some(e=>e.kind==='blast'))
+})
+
+test('Touch targeting follows a moving unit, skips the dead and leaves distant empty cells clear',()=>{
+  const b=battle(spawn(84),spawn(85),spawn(98,'right'))
+  const rect={left:10,top:5,width:480,height:217.5}
+  function tap(p) {
+    const {clientX,clientY}=point(p)
+    return touchFighter(b,rect,10+(clientX+60)/4,5+(clientY+90)/4)
+  }
+  assert.equal(tap(cells[84]),1)
+  b.units[0].x+=.63
+  const p={x:cells[84].x+.86,y:cells[84].y}
+  assert.equal(tap(p),1)
+  b.units[0].hp=0
+  assert.equal(tap(p),2)
+  assert.equal(tap(cells[91]),0)
+})
+
+test('B2.3 • adjacent opponents stay individually selectable at minimum landscape size',()=>{
+  const rect={left:108,top:16,width:452,height:236}
+  try {
+    for(const seed of [0,210]) {
+      const b=beginHex(schedule(seed)[0].scene)
+      assert.equal(b.units.length,seed===0?4:19)
+      assert.ok(b.units.some(u=>b.units.some(v=>u.side!==v.side && steps(b.hex.cell[u.id],b.hex.cell[v.id])===1)))
+      for(const c of cells) {
+        const x=rect.left+(c.x+camera(zoom).left)*rect.width*zoom/view.width
+        const y=rect.top+(c.y+camera(zoom).top)*rect.height*zoom/view.height
+        assert.equal(pickCell(rect,x,y),c)
+        const id=b.hex.cell.indexOf(c.id)
+        if(id>0) assert.equal(touchFighter(b,rect,Math.round(x),Math.round(y)),id)
+      }
+    }
+  } finally {resize(20)}
 })

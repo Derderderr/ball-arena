@@ -1,4 +1,5 @@
 import { applySettings, defaults } from '../debug/balance.ts'
+import { columns } from '../simulation/hex.ts'
 import { matchClock } from '../match/battle.ts'
 import { begin, type Battle } from '../simulation/model.ts'
 import { highlights, track } from '../simulation/report.ts'
@@ -10,6 +11,7 @@ import { decode, type Replay } from './record.ts'
 export function openReplay(file:Replay) {
   const {scene,settings,data}=decode(JSON.stringify(file))
   const {finish}=data
+  const previous={...defaults,arena:{...defaults.arena,width:columns}}
   const interval=5*HZ
   try {
     applySettings(settings)
@@ -47,9 +49,9 @@ export function openReplay(file:Replay) {
       }
       return fx.reverse()
     }
-    return {seek,recent,keys:highlights(full.report!),units:full.units,close:()=>applySettings(defaults)}
+    return {seek,recent,keys:highlights(full.report!),units:full.units,close:()=>applySettings(previous)}
   } catch(e) {
-    applySettings(defaults)
+    applySettings(previous)
     throw e
   }
 }

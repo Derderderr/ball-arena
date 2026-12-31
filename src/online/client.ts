@@ -1,3 +1,4 @@
+import { matchWidth, resize } from '../simulation/hex.ts'
 import { chatControls,distinguish,type ChatPacket } from './chat.ts'
 import { connection } from './connection.ts'
 import { t, type Key } from '../i18n/text.ts'
@@ -33,6 +34,7 @@ const sync=node('span')
 sync.id='sync'
 el('phase').after(sync)
 const served=location.protocol==='http:' && location.hostname==='127.0.0.1'
+resize(matchWidth)
 const menu=hall(true)
 profileEditor(()=>{})
 el('startHelp').hidden=served
@@ -207,7 +209,7 @@ function receive(m:Message) {
           row.children[2].append(marker)
           marks.set(id,marker)
         })
-        el('postChat').append(el('chat'))
+        chat.post()
       }
       if(prompt.open) prompt.close()
       if(v.phase==='failed') {
@@ -275,7 +277,6 @@ function resetMatch() {
   marks.clear()
   ready.hidden=true
   el('windowTime').textContent=''
-  el('standings').append(el('chat'))
   el('history').replaceChildren()
   el('finalRanks').replaceChildren()
   el('guests').replaceChildren()

@@ -1,3 +1,4 @@
+import { matchWidth } from '../simulation/hex.ts'
 import { defaults, type Settings } from '../debug/balance.ts'
 import { lineupFile, readFile, settingsFile } from '../debug/files.ts'
 import { matchClock, matchVersion, withinMatchLimit, type Finish } from '../match/battle.ts'
@@ -8,7 +9,7 @@ import { HZ } from '../simulation/rules.ts'
 const version={...matchVersion,gameVersion:'a3',replayVersion:1}
 export type Personal={ticket:Ticket|null,net:number,balance:number}
 export type Replay={
-  format:'ball-arena-replay',version:typeof version,group:string,round:number,at:number,
+  format:'ball-arena-replay',version:Omit<typeof version,'scheduleVersion'>&{scheduleVersion:1|2|3},group:string,round:number,at:number,
   lineup:ReturnType<typeof lineupFile>,settings:ReturnType<typeof settingsFile>,
   finish:Finish,personal?:Personal
 }
@@ -17,7 +18,9 @@ export function groupId() {
 }
 export function capture(scene:Scene,{step,result}:Finish,group:string,round:number,
   personal?:Personal,settings:Settings=defaults):Replay {
-  return {format:'ball-arena-replay',version,group,round,at:Date.now(),
+  if(round) settings={...settings,arena:{...settings.arena,width:scene.width??matchWidth}}
+  const replayVersion=round && settings.arena.width===20?{...version,scheduleVersion:2 as const}:version
+  return {format:'ball-arena-replay',version:replayVersion,group,round,at:Date.now(),
     lineup:lineupFile({name:round?'Match':'Sandbox',scene,width:settings.arena.width}),
     settings:settingsFile(settings,'settings'),finish:{step,result},
     ...(personal?{personal:{ticket:personal.ticket,net:personal.net,balance:personal.balance}}:{})}
@@ -46,7 +49,12 @@ export function decode(text:string) {
   check(['leftWin','rightWin','mutual','timeout'].includes(finish.result))
   if(round) {
     check(withinMatchLimit(scene))
-    check(JSON.stringify(settingsFile(settings,'settings'))===JSON.stringify(settingsFile(defaults,'settings')))
+    const expected=data.version.scheduleVersion
+    check(expected===1 || expected===2 || expected===3)
+    check(width===(expected===3?matchWidth:20))
+    scene.width=width
+    const standard={...defaults,arena:{...defaults.arena,width}}
+    check(JSON.stringify(settingsFile(settings,'settings'))===JSON.stringify(settingsFile(standard,'settings')))
     check(personal && Number.isSafeInteger(personal.balance) && personal.balance>=0)
     const ticket=personal.ticket
     if(ticket!==null) {
@@ -56,5 +64,5 @@ export function decode(text:string) {
     check(settlePrediction(ticket,finish.result).net===personal.net)
     if(ticket) check(personal.balance===ticket.balance+personal.net)
   } else check(personal===undefined)
-  return {data,scene,settings:round?defaults:settings}
+  return {data,scene,settings}
 }

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { schedule } from '../src/match/schedule.ts'
 import { LocalMatch } from '../src/match/room.ts'
 import { beginMatchBattle } from '../src/match/battle.ts'
 import { capture, decode, Incompatible } from '../src/replay/record.ts'
@@ -12,6 +13,24 @@ import { defaults, applySettings } from '../src/debug/balance.ts'
 import { sceneOf } from '../src/debug/scenes.ts'
 import { columns,makeCells } from '../src/simulation/hex.ts'
 import { openSample } from './packed.mjs'
+
+test.afterEach(()=>applySettings(defaults))
+
+test('B2.3 • replay uses the original grid and rejects mismatched schedules',()=>{
+  const scene=schedule(7,2)[0].scene
+  const file=capture(scene,{step:490,result:'mutual'},'legacy',1,{ticket:null,net:0,balance:1000})
+  assert.equal(file.version.scheduleVersion,2)
+  const modern=first()
+  for(const f of [modern,file,modern]) {
+    const player=openReplay(f)
+    assert.equal(columns,f===file?20:18)
+    assert.equal(player.seek(f.finish.step).result,f.finish.result)
+    player.close()
+    assert.equal(columns,18)
+  }
+  file.version.scheduleVersion=3
+  assert.throws(()=>decode(JSON.stringify(file)),/Invalid replay/)
+})
 
 const path='dist/ball-arena.html'
 const storage=()=>{
@@ -177,6 +196,8 @@ test('G45 • oversized sandbox lineup replays, match replays retain the per-sid
   player.close()
   const match=first()
   match.lineup=file.lineup
+  match.settings=file.settings
+  match.version={...match.version,scheduleVersion:2}
   assert.throws(()=>decode(JSON.stringify(match)),/Invalid replay/)
 })
 
@@ -214,7 +235,7 @@ test('A4 • sandbox edits survive a round trip through replay and never enter t
   const official=files.filter(f=>f.round)
   assert.equal(official.length,8)
   for(const file of official) {
-    assert.deepEqual(decode(JSON.stringify(file)).settings,defaults)
+    assert.deepEqual(decode(JSON.stringify(file)).settings,{...defaults,arena:{...defaults.arena,width:18}})
     const player=openReplay(file)
     assert.equal(player.seek(file.finish.step).result,file.finish.result)
     player.close()

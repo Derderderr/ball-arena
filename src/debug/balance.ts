@@ -1,7 +1,7 @@
 import { config, timing, tuning } from '../content/config.ts'
 import type { Character } from '../content/types.ts'
 import type { Role } from '../content/catalog.ts'
-import { pitch, resize } from '../simulation/hex.ts'
+import { gridWidths, pitch, resize } from '../simulation/hex.ts'
 import { HP, HZ, setClock } from '../simulation/rules.ts'
 import type { Key } from '../i18n/text.ts'
 
@@ -21,7 +21,7 @@ export type Control={
 export function arenaControls(s:Settings):Control[] {
   const a=s.arena
   return [
-    {label:'arenaWidth',value:a.width,min:20,max:40,step:10,set:n=>a.width=n},
+    {label:'arenaWidth',value:a.width,min:18,max:40,step:1,set:n=>a.width=n},
     {label:'stormAt',value:a.stormAt,min:1,max:299,step:1,set:n=>a.stormAt=n},
     {label:'endAt',value:a.endAt,min:2,max:300,step:1,set:n=>a.endAt=n},
     {label:'stormBase',value:a.stormBase,min:0,max:100,step:.1,set:n=>a.stormBase=n},
@@ -104,6 +104,7 @@ export function prepare(role:Role,c:Character,quick=false) {
 }
 
 export function validNumber(f:Control,n:number) {
+  if(f.label==='arenaWidth') return gridWidths.includes(n)
   return Number.isFinite(n) && n>=f.min && n<=f.max &&
     Math.abs((n-f.min)/f.step-Math.round((n-f.min)/f.step))<1e-6
 }

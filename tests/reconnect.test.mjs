@@ -258,7 +258,7 @@ test('N18–19 • retry exact scene once and ignore late data from failed worke
   }
 })
 
-async function browser(peer=false,matching=false) {
+async function browser(peer=false,matching=false,landscape=false) {
   const {openSample}=await import('./packed.mjs')
   const data=new Map(),sockets=[]
   const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
@@ -273,7 +273,7 @@ async function browser(peer=false,matching=false) {
     drop(code=1006){this.close();this.onclose({code})}
   }
   const url=new URL('http://127.0.0.1:48113/')
-  const open=()=>openSample('dist/online.html',undefined,'online',undefined,storage,url,Socket)
+  const open=()=>openSample('dist/online.html',undefined,'online',undefined,storage,url,Socket,landscape)
   storage.setItem('ball-arena.local.v1',JSON.stringify({name:'Alias',role:'archer',introduced:true}))
   const page=await open()
   page.get('createProfile').click()
@@ -603,4 +603,29 @@ test('B2.2 • packed final chat, ready, cancel, transfer and fresh snapshot on 
   get('pickLeft').click()
   assert.equal(ws.out.at(-1).game,next.id)
   assert.equal(ws.out.at(-1).seq,1)
+})
+
+test('M09 • collapsed chat previews fresh peer lines only, snapshots clear the overlay',async()=>{
+  const {page,ws,hall,c}=await browser(true,false,true)
+  const {get}=page,game=hall.routes.get(c).id
+  const toast=get('chatToast'),chat=get('chat')
+  assert.equal(chat.open,false)
+  const line={id:1,text:'one'}
+  ws.deliver({type:'chat',game,seq:1,muted:[],lines:[line]})
+  assert.equal(toast.children.length,0)
+  const delta=(seq,id,text)=>ws.deliver({type:'chatDelta',game,seq,line:{id,text}})
+  delta(2,0,'mine')
+  assert.equal(toast.children.length,0)
+  delta(3,1,'fresh')
+  assert.match(toast.children[0].textContent,/fresh$/)
+  delta(3,1,'duplicate')
+  assert.match(toast.children[0].textContent,/fresh$/)
+  ws.deliver({type:'chat',game,seq:4,muted:[1],lines:[]})
+  assert.equal(toast.children.length,0)
+  chat.open=true
+  chat.ontoggle()
+  ws.deliver({type:'chat',game,seq:5,muted:[],lines:[line]})
+  delta(6,1,'visible')
+  assert.equal(toast.children.length,0)
+  assert.equal(get('lines').children.length,2)
 })

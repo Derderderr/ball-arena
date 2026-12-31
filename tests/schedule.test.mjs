@@ -9,13 +9,13 @@ import { schedule, nextBias, templateSize } from '../src/match/schedule.ts'
 import { matchClock, beginMatchBattle } from '../src/match/battle.ts'
 import { LocalMatch } from '../src/match/room.ts'
 
-test('A2.2 • deterministic schedule, deployable roles, free center, feedback, themes and asymmetry',()=>{
+test('A2.2 • deterministic schedule, deployable roles, shared center line, feedback, themes and asymmetry',()=>{
   assert.deepEqual(schedule(7),schedule(7))
   assert.notDeepEqual(schedule(7),schedule(8))
   assert.deepEqual([0,50,100].map(templateSize),[2,5,10])
   assert.deepEqual([nextBias(100,4),nextBias(0,20)],[100,0])
   assert.ok(nextBias(50,8)>50 && nextBias(50,12)<50)
-  const gaps=new Set()
+  const gaps=new Set(),center=new Set()
   let themes=0,mirrors=0
   for(let seed=0;seed<500;seed++) {
     const plans=schedule(seed)
@@ -25,11 +25,16 @@ test('A2.2 • deterministic schedule, deployable roles, free center, feedback, 
     for(const {sizeBias,themed,scene} of plans) {
       assert.equal(sizeBias,bias)
       bias=nextBias(bias,scene.roster.length)
+      assert.equal(scene.width,18)
       const {cell}=board(scene)
+      assert.equal(cells.length,144)
+      assert.equal(new Set(cell.slice(1)).size,scene.roster.length)
       const sides={left:[],right:[]}
       for(const [i,u] of scene.roster.entries()) {
         assert.ok(starters.includes(u.role))
-        assert.ok(u.side==='left'?cells[cell[i+1]].col<8:cells[cell[i+1]].col>=12)
+        const col=cells[cell[i+1]].col
+        assert.ok(u.side==='left'?col<9:col>=9)
+        if(col===8 || col===9) center.add(col)
         sides[u.side].push(u.role)
       }
       for(const team of Object.values(sides)) assert.ok(team.length>=2 && team.length<=10)
@@ -41,6 +46,7 @@ test('A2.2 • deterministic schedule, deployable roles, free center, feedback, 
       }
     }
   }
+  assert.deepEqual([...center].sort(),[8,9])
   assert.deepEqual([...gaps].sort(),[0,1,2,3])
   assert.ok(themes>300 && themes<500 && mirrors<40)
 })
@@ -65,7 +71,7 @@ test('A2 G07–08 • 60s storm, integral including late spawns, 120s survival b
   try {
     setClock(1,2,0,0)
     assert.equal(outcome(120,true,true),'timeout')
-    assert.equal(run(beginMatchBattle(schedule(7)[0].scene)).step,490)
+    assert.equal(run(beginMatchBattle(schedule(7,2)[0].scene)).step,490)
   } finally {setClock(30,60,2,.4)}
 })
 
@@ -113,7 +119,12 @@ test('A2.1–2 • real eight-round run, preview isolation and result independen
     time+=5000
     m.advance(time)
   }
-  assert.deepEqual(results,[[490,'mutual'],[1394,'leftWin'],[2568,'rightWin'],[1364,'leftWin'],
+  assert.deepEqual(results,[[675,'leftWin'],[2664,'rightWin'],[2634,'rightWin'],[1106,'leftWin'],
+    [3469,'rightWin'],[1519,'leftWin'],[1170,'leftWin'],[1769,'leftWin']])
+  assert.deepEqual(schedule(7,2).map(({scene})=>{
+    const {step,result}=run(beginMatchBattle(scene))
+    return [step,result]
+  }),[[490,'mutual'],[1394,'leftWin'],[2568,'rightWin'],[1364,'leftWin'],
     [2416,'rightWin'],[1639,'leftWin'],[1509,'rightWin'],[1769,'leftWin']])
   other.advance(2e6)
   assert.equal(m.view(0).phase,'final')
@@ -135,7 +146,8 @@ test('M03 • real battle stays alive at 60 s and ends during the A2 storm',()=>
 })
 
 test('M02 • reproduce v1 separately, v2 changes the lineup, not the battle random stream',()=>{
-  const old=schedule(7,1), current=schedule(7)
+  assert.deepEqual(run(beginMatchBattle(schedule(0,2)[0].scene)).units.map(u=>u.damage),[26,208,30,21])
+  const old=schedule(7,1), current=schedule(7,2)
   assert.deepEqual(old.map(({scene})=>{
     const {step,result}=run(beginMatchBattle(scene))
     return [step,result]

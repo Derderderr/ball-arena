@@ -1,14 +1,27 @@
 import { strikeTick } from '../simulation/melee.ts'
 import type { Battle } from '../simulation/model.ts'
 import { config, timing } from '../content/config.ts'
-import { columns, cells, nearest, pitch, steps, blocker, swingCovers } from '../simulation/hex.ts'
+import { allowed, columns, cells, nearest, pitch, steps, blocker, swingCovers } from '../simulation/hex.ts'
 import { type Point } from '../simulation/geometry.ts'
 import { view, toField } from './viewport.ts'
 
 export const zoom=1.4
-export function pickCell(rect:DOMRect,x:number,y:number) {
+function fieldPoint(rect:DOMRect,x:number,y:number) {
   const p=toField(rect,x,y)
-  const pos={x:columns*1.2+(p.x-columns*1.2)/zoom,y:columns*.48+(p.y-columns*.48)/zoom}
+  return {x:columns*1.2+(p.x-columns*1.2)/zoom,y:columns*.48+(p.y-columns*.48)/zoom}
+}
+export function touchFighter(b:Battle,rect:DOMRect,x:number,y:number) {
+  const p=fieldPoint(rect,x,y)
+  // Keep a finger-sized target at overview scale, bounded to one hex.
+  let distance=Math.min(pitch,Math.max(.7,19*view.width/(zoom*rect.width))),id=0
+  for(const u of b.units) if(u.hp) {
+    const d=Math.hypot(u.x-p.x,u.y-p.y)
+    if(d<distance) {distance=d;id=u.id}
+  }
+  return id
+}
+export function pickCell(rect:DOMRect,x:number,y:number) {
+  const pos=fieldPoint(rect,x,y)
   const c=cells[nearest(pos)]
   return Math.hypot(c.x-pos.x,c.y-pos.y)<=pitch/Math.sqrt(3)?c:undefined
 }
@@ -40,7 +53,7 @@ export function grid(g:Context,step:number,assist:boolean,clear=false) {
   g.save()
   g.globalAlpha=clear?1:Math.max(.11,1-step/33)
   for(const c of cells) {
-    const fill=c.col<columns*.4?(assist?'#328df524':'#30bf932c'):c.col>=columns*.6?(assist?'#ff932529':'#ff544428'):'#fff6d435'
+    const fill=allowed('left',c.col)?(assist?'#328df524':'#30bf932c'):allowed('right',c.col)?(assist?'#ff932529':'#ff544428'):'#fff6d435'
     if(clear) tile(g,c,step?'transparent':fill,'#303849a6',.043)
     else tile(g,c,fill,'#41426372')
   }

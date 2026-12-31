@@ -1,4 +1,5 @@
 import { replays } from './replays.ts'
+import { resize } from '../simulation/hex.ts'
 import { step } from '../simulation/battle.ts'
 import { player, profileEditor, savePlayer } from './profile.ts'
 import { Lesson } from './lesson.ts'
@@ -87,6 +88,7 @@ export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
     el('roundDots').hidden=true
     scores(null,0);controls(null)
     if(!dev) return menu!.show()
+    resize(defaults.arena.width)
     demo=begin(dev.scene)
     demoTime=performance.now();restartAt=0
     watch.frame(demo,[])

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { schedule } from '../src/match/schedule.ts'
 import { Table } from '../server/table.mjs'
 import { compute } from '../server/frames.mjs'
 import { beginMatchBattle } from '../src/match/battle.ts'
@@ -142,6 +143,14 @@ test('B1.1 • full human table, independent rooms, bounded chat',()=>{
   assert.ok(a.tick(20000)[0].view.players.every(p=>p.ticket===null))
 })
 
+test('B2.3 • worker receives the same 18-column scene as local playback',async()=>{
+  const scene=schedule(7)[0].scene
+  const worker=new Worker(new URL('../server/worker.mjs',import.meta.url),{workerData:scene})
+  const [{frames,finish}]=await once(worker,'message')
+  assert.deepEqual(finish,{step:675,result:'leftWin'})
+  assert.deepEqual(frames,compute(scene).frames)
+})
+
 test('B1.2 • worker snapshots render every intermediate step of a full roster',async()=>{
   const worker=new Worker(new URL('../server/worker.mjs',import.meta.url),{workerData:scenes.hexRoster})
   const [{frames,finish}]=await once(worker,'message')
@@ -149,7 +158,7 @@ test('B1.2 • worker snapshots render every intermediate step of a full roster'
   const g=new Proxy({canvas:{width:1920,height:870},
     arc(x,y,r){assert.ok(Number.isFinite(x+y+r) && r>=0)}},
     {get:(target,key)=>target[key]??(()=>{})})
-  const reference=beginMatchBattle(scenes.hexRoster)
+  const reference=beginMatchBattle({...scenes.hexRoster,width:20})
   let last=0,meteors=0,poses=0
   for(const raw of frames) {
     const f=JSON.parse(raw)

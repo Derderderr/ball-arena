@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createContext,SourceTextModule } from 'node:vm'
 
-export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage,location,WebSocket) {
+export async function openSample(path,AudioContext,mode="sandbox",seed,localStorage,location,WebSocket,landscape=false) {
   const html=readFileSync(path,'utf8')
   const {imports}=JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1])
   const entry=html.match(/<script type="module">(.+?)<\/script>/)[1]
@@ -45,7 +45,9 @@ export async function openSample(path,AudioContext,mode="sandbox",seed,localStor
     draws++
   }
   let interval
-  const env=createContext({WebSocket,window:{innerWidth:1280,innerHeight:720,addEventListener(){},
+  const env=createContext({WebSocket,
+    matchMedia:query=>({matches:landscape && query.includes('landscape'),addEventListener(){}}),
+    window:{innerWidth:1280,innerHeight:720,addEventListener(){},
     setInterval:fn=>{interval=fn},clearInterval:()=>{interval=undefined}},AudioContext,localStorage,location:location??{protocol:"file:"},history:{replaceState(){}},Blob,URL:{createObjectURL(blob){downloads.push(blob);return "blob:test"},revokeObjectURL(){}},setTimeout:fn=>fn(),structuredClone,crypto,OffscreenCanvas,performance:{now:()=>now},requestAnimationFrame:fn=>frames.add(fn),
     ...(seed===undefined?{}:{crypto:{getRandomValues:values=>values.fill(seed)}}),
     Option:class {constructor(text,value){this.text=text;this.value=value}},

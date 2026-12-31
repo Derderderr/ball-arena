@@ -75,3 +75,46 @@
   #guests canvas {width:24px}
   #guests .bot {height:33px}
 }
+
+#chatToast,#game.inHall>#chat {display:none}
+@keyframes messageFade {
+  0%,100% {opacity:0}
+  8%,80% {opacity:1}
+}
+@media (orientation:landscape) and (max-height:590px) {
+  #game>#chat {
+    position:absolute;z-index:5;right:2px;bottom:calc(var(--dock) + 4px);
+    padding:0;border:1px solid #adcbee44;border-radius:8px;background:#081525e8
+  }
+  #game>#chat:not([open]) {opacity:.58}
+  #game>#chat summary {display:flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 10px;font-size:13px;list-style:none}
+  #game>#chat summary::-webkit-details-marker {display:none}
+  #game>#chat summary:before {content:"";width:14px;height:12px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 78%,50% 78%,18% 100%,18% 78%,0 78%)}
+  #game.ranksOpen>#chat:not([open]) {right:calc(min(265px,37vw) + 6px)}
+  #game>#chat[open] {z-index:9;width:min(352px,55vw);padding:0 10px 8px;box-shadow:0 6px 24px #02081288}
+  #game>#chat[open] summary {justify-content:initial;padding:0}
+  #game>#chat[open] summary:after {content:"×";font-size:22px;margin-left:auto}
+  #game>#chat #lines {height:clamp(32px,100dvh - 218px - env(safe-area-inset-bottom),200px);font-size:14px;overscroll-behavior:contain}
+  #game #message {font-size:16px;height:40px}
+  #game #say button {height:40px;padding-inline:12px}
+  #game #chat[open]:has(#message:focus) {
+    position:fixed;z-index:15;top:calc(var(--visibleTop,0px) + 3px);bottom:auto;
+    right:max(6px,env(safe-area-inset-right));width:min(420px,82vw);padding:0 8px 6px
+  }
+  #game #chat[open]:has(#message:focus) #lines {height:clamp(0px,var(--visibleHeight,100dvh) - 130px,170px)}
+  #game:not(.inHall) #chatToast {
+    display:block;position:absolute;right:5px;bottom:calc(var(--dock) + 50px);
+    z-index:2;pointer-events:none;max-width:min(46vw,300px)
+  }
+  #chatToast span {
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    background:#081525dc;padding:6px 10px;color:white;font-size:13px;border-radius:6px;
+    overflow-wrap:anywhere;animation:messageFade 3.6s both
+  }
+  .noMotion #chatToast span {animation-timing-function:steps(1)}
+  #lobby {padding:8px 16px}
+  #lobby #roomTitle {font-size:19px;margin:3px 0}
+  #lobby #roomHint {margin:0 0 3px;font-size:13px}
+  #lobby #guests {margin-top:3px;row-gap:1px}
+  #lobbyActions {margin-top:5px}
+}

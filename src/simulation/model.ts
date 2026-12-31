@@ -6,7 +6,7 @@ import { HP, type Clock, type Side, type Result } from './rules.ts'
 import { config, version } from '../content/config.ts'
 
 export type Spawn = Point & {role:Starter, side:Side}
-export type Scene = {seed:number, roster:Spawn[]}
+export type Scene = {width?:number, seed:number, roster:Spawn[]}
 export type Unit = Point & {
   id:number, side:Side, role:Role, owner:number, hp:number, shield:number, mana:number, manaCarry:number,
   previous:Point, facing:Point, target:number, phase:'idle'|'windup'|'active'|'recover'|'cast',
