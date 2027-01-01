@@ -21,7 +21,7 @@
 #game #rankRows {min-height:336px}
 #game #demoTag {display:none}
 #game #sync {font-weight:650;color:var(--accent)}
-@media(max-height:740px) {#lines {height:62px} #game #rankRows {min-height:300px}}
+@container page (max-height:740px) {#lines {height:62px} #game #rankRows {min-height:300px}}
 #startHelp {line-height:1.6;font-size:14px}
 #startHelp code {display:block;padding:10px 14px;background:#101927;color:var(--gold);border-radius:6px;user-select:all}
 #startHelp a {color:#9ccaff}
@@ -54,7 +54,7 @@
 #chatName {margin:0 0 15px;overflow-wrap:anywhere}
 #game #mutePlayer {color:var(--gold);margin-right:6px}
 #game.inQueue :is(#identity,#menu,#modes,.gamebar) {display:none}
-#lobby {position:fixed;z-index:12;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;max-height:95dvh;overflow:auto}
+#lobby {position:fixed;z-index:12;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;max-height:95cqh;overflow:auto}
 #lobby #roomTitle {font-size:26px;letter-spacing:-.03em}
 #lobby #roomHint {margin-bottom:12px}
 #lobby #guests {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;margin-top:8px}
@@ -69,52 +69,5 @@
 #postChat #lines {height:clamp(44px,8vh,92px)}
 #postChat:has(#message:disabled) #say {display:none}
 #game #finalScreen .resultButtons {flex-wrap:wrap;position:sticky;bottom:0;background:#1c2330;padding:8px 0}
-@media(max-height:520px) {
-  #lobby {padding:12px 18px}
-  #lobby #roomTitle {font-size:21px}
-  #guests canvas {width:24px}
-  #guests .bot {height:33px}
-}
-
-#chatToast,#game.inHall>#chat {display:none}
-@keyframes messageFade {
-  0%,100% {opacity:0}
-  8%,80% {opacity:1}
-}
-@media (orientation:landscape) and (max-height:590px) {
-  #game>#chat {
-    position:absolute;z-index:5;right:2px;bottom:calc(var(--dock) + 4px);
-    padding:0;border:1px solid #adcbee44;border-radius:8px;background:#081525e8
-  }
-  #game>#chat:not([open]) {opacity:.58}
-  #game>#chat summary {display:flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 10px;font-size:13px;list-style:none}
-  #game>#chat summary::-webkit-details-marker {display:none}
-  #game>#chat summary:before {content:"";width:14px;height:12px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 78%,50% 78%,18% 100%,18% 78%,0 78%)}
-  #game.ranksOpen>#chat:not([open]) {right:calc(min(265px,37vw) + 6px)}
-  #game>#chat[open] {z-index:9;width:min(352px,55vw);padding:0 10px 8px;box-shadow:0 6px 24px #02081288}
-  #game>#chat[open] summary {justify-content:initial;padding:0}
-  #game>#chat[open] summary:after {content:"×";font-size:22px;margin-left:auto}
-  #game>#chat #lines {height:clamp(32px,100dvh - 218px - env(safe-area-inset-bottom),200px);font-size:14px;overscroll-behavior:contain}
-  #game #message {font-size:16px;height:40px}
-  #game #say button {height:40px;padding-inline:12px}
-  #game #chat[open]:has(#message:focus) {
-    position:fixed;z-index:15;top:calc(var(--visibleTop,0px) + 3px);bottom:auto;
-    right:max(6px,env(safe-area-inset-right));width:min(420px,82vw);padding:0 8px 6px
-  }
-  #game #chat[open]:has(#message:focus) #lines {height:clamp(0px,var(--visibleHeight,100dvh) - 130px,170px)}
-  #game:not(.inHall) #chatToast {
-    display:block;position:absolute;right:5px;bottom:calc(var(--dock) + 50px);
-    z-index:2;pointer-events:none;max-width:min(46vw,300px)
-  }
-  #chatToast span {
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-    background:#081525dc;padding:6px 10px;color:white;font-size:13px;border-radius:6px;
-    overflow-wrap:anywhere;animation:messageFade 3.6s both
-  }
-  .noMotion #chatToast span {animation-timing-function:steps(1)}
-  #lobby {padding:8px 16px}
-  #lobby #roomTitle {font-size:19px;margin:3px 0}
-  #lobby #roomHint {margin:0 0 3px;font-size:13px}
-  #lobby #guests {margin-top:3px;row-gap:1px}
-  #lobbyActions {margin-top:5px}
-}
+.frameSample:not(:empty) {position:fixed;bottom:env(safe-area-inset-bottom,0);left:50%;transform:translateX(-50%);
+  pointer-events:none;z-index:40;color:white;background:#101927ef;font:11px monospace;padding:2px 5px}

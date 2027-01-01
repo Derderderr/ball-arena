@@ -308,3 +308,18 @@ test('B2.3 • adjacent opponents stay individually selectable at minimum landsc
     }
   } finally {resize(20)}
 })
+
+test('Hex · shared future cell keeps individual target ties and never overrides current reach',()=>{
+  resize(20)
+  const b=battle(spawn(104),spawn(106,'right'),spawn(86,'right'))
+  const [u,a,z]=b.units,cache=[],busy=new Set(b.hex.cell)
+  const plan=()=>route(b.hex,u,[a,z],busy,true,cache)
+  assert.equal(plan().target,a)
+  assert.equal(plan().next,105)
+  u.target=z.id
+  assert.equal(plan().target,z)
+  assert.equal(cache[105].target,a)
+  b.hex.cell[u.id]=105
+  b.hex.travel[z.id]={from:86,to:87,start:0,duration:36}
+  assert.equal(plan().target,z)
+})

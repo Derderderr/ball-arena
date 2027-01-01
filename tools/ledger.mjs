@@ -3,12 +3,15 @@ import { existsSync } from 'node:fs'
 import { database } from '../server/ledger.mjs'
 import { inspect,audit } from '../server/audit.mjs'
 
-if(!existsSync(database)) {
+const args=process.argv.slice(2)
+const path=args[0]==='--lan'?database+'.lan':database
+if(args[0]==='--lan') args.shift()
+if(!existsSync(path)) {
   console.log('尚无账本，请先启动本机服务。')
   process.exit(0)
 }
-const db=new DatabaseSync(database,{readOnly:true})
-const [command,id]=process.argv.slice(2)
+const db=new DatabaseSync(path,{readOnly:true})
+const [command,id]=args
 db.exec('BEGIN')
 const fields='SELECT game,status,started,ended FROM games'
 const games=id?db.prepare(fields+' WHERE game=?').all(id):
@@ -23,5 +26,5 @@ else if(command==='show' || command==='check') {
     try {console.log(g.game,g.status,'已核对结算场数',audit(rows,g.status))}
     catch {console.error(g.game,'账目不一致');process.exitCode=1}
   }
-} else throw Error('npm run ledger -- [show|check] [game]')
+} else throw Error('npm run ledger -- [--lan] [show|check] [game]')
 db.close()

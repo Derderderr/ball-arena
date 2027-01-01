@@ -230,3 +230,21 @@ test('B1.2 • rails move between packets but stop at the current phase boundary
     assert.ok(Math.abs(progressAt(view,100)-tick(ms+100)[0].view.timeline.fraction)<1e-12)
   }
 })
+
+test('B2.4 • optional frame meter excludes background time and non-battle gaps',async t=>{
+  const {frameMeter}=await import('../src/online/timing.ts')
+  let reset
+  globalThis.document={addEventListener(name,fn){assert.equal(name,'visibilitychange');reset=fn}}
+  t.after(()=>{delete globalThis.document})
+  const label={textContent:''},frame=frameMeter(label)
+  for(let i=0;i<=50;i++) frame(10+20*i,true)
+  assert.equal(label.textContent,'50 FPS · max 20 ms')
+  reset()
+  frame(10000,true)
+  assert.equal(label.textContent,'')
+  frame(10100,true)
+  for(let i=1;i<=45;i++) frame(10100+20*i,true)
+  assert.equal(label.textContent,'46 FPS · max 100 ms')
+  frame(11100,false)
+  assert.equal(label.textContent,'')
+})

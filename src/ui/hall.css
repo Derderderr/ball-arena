@@ -6,57 +6,61 @@
 #game.inHall .gamebar {position:fixed;top:clamp(12px,3vh,32px);right:clamp(14px,3vw,48px);z-index:5;min-height:0;padding:0}
 #game.inHall #gameSettings>summary {height:44px;width:44px;background:#101a2be8;border:1px solid #ffffff38;color:#ffe1a9}
 #hall {position:fixed;inset:0;overflow:hidden;isolation:isolate;background:#121a26;display:grid;place-items:center;font-size:15px}
-#hall .field {width:max(100vw,191.48dvh);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:0;box-shadow:none;z-index:-2}
-#hall:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#08122452,transparent 29%,transparent 62%,#071125a8),radial-gradient(ellipse at center,#0c1428a6,#08132670 45%,#0d142485)}
+/* Slide the whole layer so the court and combatants never drift apart. */
+#hall .field {
+  position:absolute;top:0;left:0;width:max(155cqw,228cqh);border-radius:0;box-shadow:none;
+  pointer-events:none;z-index:-1;
+  animation:panX var(--travel-x) linear calc(-0.5 * var(--travel-x)) infinite alternate,
+            panY var(--travel-y) linear calc(-0.5 * var(--travel-y)) infinite alternate
+}
+@keyframes panX {
+  from {transform:translateX(0)}
+  to {transform:translateX(calc(100cqw - 100%))}
+}
+@keyframes panY {
+  from {translate:0 0}
+  to {translate:0 calc(100cqh - 100%)}
+}
+#game:has(#lowMotion:checked) #hall .field,
+#game.reviewing #hall .field {animation-play-state:paused}
+#game #expandHall {
+  display:none;position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));
+  width:44px;height:44px;place-items:center;color:#ffe1a9;background:#101a2be8;border:1px solid #ffffff38
+}
+@media (pointer:coarse), (max-height:590px), (max-width:700px) {
+  #game:not(.inQueue) #expandHall {display:grid;zoom:calc(1 / var(--page-scale,1))}
+}
+#game #fullscreen {min-height:40px}
+#fullscreenHint {font-size:12px;line-height:1.45;color:#ffe1a9}
+#hallOptions {display:grid;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--rim)}
+#hallOptions label {gap:7px;min-height:24px}
+#hallLight {width:100%;margin:0;accent-color:var(--gold);min-height:24px}
+#lightValue {margin-left:auto;color:var(--gold)}
 #identity {position:absolute;top:clamp(12px,3vh,32px);right:calc(clamp(14px,3vw,48px) + 52px)}
 #game #identity #editPlayer {margin:0;height:44px;max-width:62vw;gap:9px;padding:3px 12px 3px 4px;border:1px solid #ffffff38;background:#101a2be8;font-size:13px}
 #identity #myAvatar {background:#384757}
 #identity #myAvatar canvas {width:34px}
-#menu {width:min(276px,80vw);text-align:center;margin-bottom:5vh;color:#fff5dd}
+#menu {width:min(276px,80cqw);text-align:center;margin-bottom:5vh;color:#fff5dd}
 #menu h2 {font-size:clamp(29px,5.6vh,52px);letter-spacing:-.04em;line-height:1.04;margin:14px 0 24px;font-weight:900;text-shadow:0 3px #1d1c28,0 4px 19px #101522}
 .ornament {display:flex;align-items:center;justify-content:center;gap:11px}
 .ornament i {width:10px;height:10px;transform:rotate(45deg);background:#ffe4a2;box-shadow:0 0 0 2px #493522,0 0 0 3px #ffce7c}
 .ornament:before,.ornament:after {content:"";width:71px;height:2px;background:linear-gradient(90deg,transparent,#ffd488)}
 .ornament:after {transform:scaleX(-1)}
-#bettingActions,#access {display:grid;gap:11px}
+#bettingActions {display:grid;gap:11px}
 #game #menu button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px;font-size:16px;border:1px solid #a4b7cf8c;background:linear-gradient(#24354af5,#152033f5);box-shadow:inset 0 -3px #060e214f,0 4px 8px #0c142b35;border-radius:10px;color:#fff7e8;font-weight:750}
 #game #menu button.primary {min-height:58px;background:linear-gradient(#ffe49a,#ffb645);border:2px solid #ffe8b0;color:#42260f;font-size:21px;font-weight:900;box-shadow:inset 0 -4px #a95e315c,0 3px #63362b,0 6px 16px #11182652}
 #menu svg {width:20px}
-#game #menu #switchMode {background:transparent;color:#475d77;justify-self:center;border-color:transparent;box-shadow:none;min-height:29px;font-size:13px;padding:5px 14px}
+#game #menu #switchMode {background:#101927bd;color:#eef3fa;justify-self:center;border-color:transparent;box-shadow:none;min-height:29px;font-size:13px;padding:5px 14px}
 #game #menu button:enabled:hover {border-color:#fff2cd;filter:brightness(1.12)}
 #game #menu button:disabled {color:#c1c7d4;cursor:default;font-weight:550;font-size:14px;opacity:.86}
 #menu p {font-size:15px;margin:0 0 10px;font-weight:600;text-shadow:0 2px 6px #000}
-#access p {padding:8px 15px;border-radius:8px;background:#0e1c30b3;line-height:1.5}
-#modes {position:absolute;bottom:clamp(12px,4vh,46px);display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(570px,94vw);padding:6px;border-radius:17px;background:#0f1929f2;border:1px solid #b1c0d257;box-shadow:0 6px 18px #23365322}
+#modes {position:absolute;bottom:clamp(12px,4vh,46px);display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(570px,94cqw);padding:6px;border-radius:17px;background:#0f1929f2;border:1px solid #b1c0d257;box-shadow:0 6px 18px #23365322}
 #game #modes button {display:grid;place-items:center;gap:5px;font-size:clamp(10px,2.5vw,13px);padding:10px 0;min-width:0;color:#c6d2e2;background:none;border-color:transparent;border-radius:11px}
 #modes svg {width:25px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
 #game #modes button:hover {color:white;background:#ffffff10}
 #game #modes button[aria-pressed=true] {color:#ffda91;background:linear-gradient(#564134ab,#302c2d);border-color:#ffcd7870;box-shadow:inset 0 -2px #ffc368;font-weight:800}
-/* Keep the full-bleed illustration and dark overlay on the welcome screen only. */
-#hall:has(#access[hidden]) {
-  background:radial-gradient(ellipse at 50% 38%,#fff 30%,#f3f6fa);
-}
-#hall:has(#access[hidden]) .field,#hall:has(#access[hidden])::before {display:none}
-#menu:has(#access[hidden]) :is(h2,#unavailable) {color:#213148;text-shadow:none}
-#menu:has(#access[hidden]) .ornament i {background:#f5ba54;box-shadow:0 0 0 2px white,0 0 0 3px #bb8538}
+#hall.white {background:white}
+#hall.white :is(h2,#unavailable) {color:#213148;text-shadow:none}
+#hall.white .ornament i {background:#f5ba54;box-shadow:0 0 0 2px white,0 0 0 3px #bb8538}
+#game #hall.white #switchMode {color:#475d77;background:transparent}
 #game #menu #switchMode:hover {color:#18283d;background:#e6edf5}
-@media(max-height:590px) {
-  #menu {margin-bottom:7vh;width:min(240px,65vw)}
-  #menu h2 {margin:6px 0 10px}
-  .ornament {display:none}
-  #bettingActions,#access {gap:5px}
-  #game #menu button,#game #menu button.primary {min-height:33px;padding:5px;font-size:14px}
-  #modes {bottom:7px;padding:3px}
-  #game #modes button {padding:5px 0;gap:6px;display:flex;justify-content:center;align-items:center}
-  #modes svg {width:18px}
-  #identity #editPlayer span:last-child {display:none}
-}
-@media (orientation:landscape) and (max-height:590px) {
-  #game.inHall .gamebar {right:max(14px,env(safe-area-inset-right))}
-  #game #identity {right:calc(max(14px,env(safe-area-inset-right)) + 52px);max-width:25vw}
-  #game #identity #editPlayer {max-width:100%}
-  #modes {bottom:max(5px,env(safe-area-inset-bottom))}
-  #menu {margin-bottom:calc(42px + env(safe-area-inset-bottom))}
-  #game #menu button,#game #menu button.primary {min-height:40px}
-  #menu h2 {font-size:23px;margin:3px 0 6px}
-}

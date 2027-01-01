@@ -36,6 +36,12 @@ function adjacent() {
   return distances.map(ds=>cells.filter(c=>ds[c.id]===1).map(c=>c.id))
 }
 export let neighbors=adjacent()
+// Sort once per grid for each side and flank. Filtering occupied cells preserves order.
+function routeOrders() {
+  return [1,-1].flatMap(sign=>[1,-1].map(flank=>neighbors.map(list=>
+    list.slice().sort((a,b)=>sign*(cells[b].x-cells[a].x)||flank*(a-b)))))
+}
+let orders=routeOrders()
 export function resize(width:number) {
   if(!gridWidths.includes(width)) throw RangeError('Invalid grid')
   if(width===columns) return
@@ -46,6 +52,7 @@ export function resize(width:number) {
   cells=makeCells(width)
   distances=table()
   neighbors=adjacent()
+  orders=routeOrders()
 }
 export const steps=(a:number,b:number)=>distances[a][b]
 export function nearest(p:Point) {
@@ -127,32 +134,40 @@ function unavailable(h:Board,live:Unit[]) {
   return busy
 }
 
-export function route(h:Board,u:Unit,enemies:Unit[],busy:Set<number>,advance=false) {
+type Nearest={target:Unit,d:number}
+export function route(h:Board,u:Unit,enemies:Unit[],busy:Set<number>,advance=false,cache?:Nearest[]) {
   const start=h.cell[u.id], queue=[start], first=new Int16Array(cells.length).fill(-1)
   first[start]=start
   const radius=reach(u)
   let closest=Infinity, fallback: {target:Unit,next:number}|undefined
   // BFS stops at the first reachable firing position, not the nearest enemy body.
   // Prefer staying on the same row and advancing toward the opposing team.
-  const sign=u.side==='left'?1:-1
+  const order=orders[(u.side==='left'?0:2)+(cells[start].row<rows/2?0:1)]
+  const prior=u.target?enemies.find(v=>v.id===u.target):undefined
   for(let i=0;i<queue.length;i++) {
     const at=queue[i]
-    let target:Unit|undefined, best=Infinity
-    for(const v of enemies) {
-      // Attack checks use the current tile. Future firing positions must
-      // aim at the same committed destination we reserve as an obstacle.
-      const goal=at===start?h.cell[v.id]:(h.travel[v.id]?.to??h.cell[v.id])
-      const d=steps(at,goal)
-      if(advance && d<closest) {
-        closest=d
-        fallback=at===start?undefined:{target:v,next:first[at]}
+    // Current attacks use occupied tiles. Future positions use committed destinations,
+    // identical for all allies until the movement lottery at the end of this step.
+    let best=at===start?undefined:cache?.[at]
+    if(!best) {
+      let target:Unit|undefined,min=Infinity
+      for(const v of enemies) {
+        const goal=at===start?h.cell[v.id]:(h.travel[v.id]?.to??h.cell[v.id])
+        const d=steps(at,goal)
+        if(d<min) {min=d;target=v}
       }
-      if(d<=radius && (d<best || (d===best && v.id===u.target))) {
-        target=v
-        best=d
-      }
+      if(!target) return
+      best={target,d:min}
+      if(cache && at!==start) cache[at]=best
     }
-    if(target) return {target,next:first[at]}
+    if(advance && best.d<closest) {
+      closest=best.d
+      fallback=at===start?undefined:{target:best.target,next:first[at]}
+    }
+    if(best.d<=radius) {
+      const keep=prior && steps(at,at===start?h.cell[prior.id]:(h.travel[prior.id]?.to??h.cell[prior.id]))===best.d
+      return {target:keep?prior:best.target,next:first[at]}
+    }
     // An enemy already committed to closing the gap will enter range.
     // Still prefer any target we can hit immediately.
     if(at===start) {
@@ -162,11 +177,8 @@ export function route(h:Board,u:Unit,enemies:Unit[],busy:Set<number>,advance=fal
       })
       if(incoming) return {target:incoming,next:start}
     }
-    const options=neighbors[at].filter(n=>first[n]<0 && !busy.has(n))
-    // Among equally short routes, fan out toward the nearer flank.
-    const flank=cells[start].row<rows/2?1:-1
-    options.sort((a,b)=>sign*(cells[b].x-cells[a].x)||flank*(a-b))
-    for(const n of options) {
+    for(const n of order[at]) {
+      if(first[n]>=0 || busy.has(n)) continue
       first[n]=at===start?n:first[at]
       queue.push(n)
     }
@@ -199,6 +211,8 @@ export function moveHex(b:Battle,h:Board,live:Unit[]) {
   }
   const busy=unavailable(h,live)
   const plans=new Map<number,Unit[]>()
+  const enemies={left:live.filter(v=>v.side==='right'),right:live.filter(v=>v.side==='left')}
+  const nearestBySide:{left:Nearest[],right:Nearest[]}={left:[],right:[]}
   for(const u of live) {
     if(u.phase!=='idle'||h.travel[u.id]) continue
     const c=config[u.role]
@@ -210,7 +224,7 @@ export function moveHex(b:Battle,h:Board,live:Unit[]) {
         continue
       }
     }
-    const plan=route(h,u,live.filter(v=>v.side!==u.side),busy,true)
+    const plan=route(h,u,enemies[u.side],busy,true,nearestBySide[u.side])
     u.target=plan?.target.id??0
     if(!plan) continue
     const from=h.cell[u.id]

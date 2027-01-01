@@ -21,7 +21,6 @@ export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
   const hosted=!dev && location.protocol==='http:' && location.pathname==='/local'
   const intro=hosted && location.hash==='#intro'
   const training=hosted && location.hash==='#practice'
-  let first=intro || (!hosted && !dev && !player.introduced)
   let lesson:Lesson|undefined
   const scores=scoreboard()
   const watch=spectator(()=>{
@@ -123,20 +122,11 @@ export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
   }
   el('beginMatch').onclick=el('again').onclick=()=>start()
   el('beginLesson').onclick=()=>start(true)
-  function exitLesson() {
-    if(first) {
-      first=false
-      player.introduced=true
-      savePlayer()
-      if(hosted) return location.replace('/#profile')
-    }
-    home()
-  }
-  el('leaveLesson').onclick=exitLesson
+  el('leaveLesson').onclick=()=>intro?location.replace('/'):home()
   el('lessonNext').onclick=()=>{
     if(!lesson || !previous) return
     const action=lesson.next(previous)
-    if(action==='start') return first?exitLesson():start()
+    if(action==='start') return intro?location.replace('/'):start()
     if(action==='inspect') return watch.inspectFirst()
     update(performance.now())
   }
@@ -176,7 +166,7 @@ export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
     if(lesson && (changed || v.draft)) {
       lesson.show(v)
       if(phase==='settlement') {
-        if(first) el('lessonNext').textContent=t('finishIntro')
+        if(intro) el('lessonNext').textContent=t('finishIntro')
         player.learned=true
         savePlayer()
       }
@@ -189,10 +179,10 @@ export function matchScreen(dev?:{enter:()=>void,scene:Scene}) {
     }
     previous=v
   }
-  if(first || training) {
+  if(intro || training) {
     el('game').hidden=false
     if(training) el('matchMode').textContent=t('practiceMode')
-    start(first)
+    start(intro)
   } else home()
   return (time:number)=>{
     if(archive.update(time)) return

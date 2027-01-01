@@ -10,9 +10,9 @@ import { audit,inspect } from '../server/audit.mjs'
 import { compute } from '../server/frames.mjs'
 
 const [mode='burst',count=5,humans=8,first=7]=process.argv.slice(2).map((v,i)=>i?Number(v):v)
-if(!['burst','stagger','match','hall'].includes(mode) || !Number.isInteger(count) || count<1 || count>50 ||
+if(!['burst','stagger','match','hall','full'].includes(mode) || !Number.isInteger(count) || count<1 || count>50 ||
   ![1,8].includes(humans) || !Number.isSafeInteger(first) || first<0 || first+count>2**32)
-  throw Error('online-load [burst|stagger|match|hall] [1..50] [1|8] [seed]')
+  throw Error('online-load [burst|stagger|match|hall|full] [1..50] [1|8] [seed]')
 const dir=mkdtempSync('.qa-load-')
 const ledger=new Ledger(dir+'/ledger.sqlite')
 const clock=()=>performance.now()
@@ -111,20 +111,26 @@ async function hallLoad() {
   if(humans!==8) throw Error('hall requires 8 human seats')
   let seed=first
   const ready=[],ticks=[]
+  let pending=0
   const hall=new Hall({ledger,limits:{rooms:count,waiting:0},create(){
     const n=seed++
     const table=new Table(undefined,()=>n,ledger)
     const launch=table.launch
-    table.launch=(scene,done,fail)=>launch(scene,result=>{
-      done(result)
-      ready.push(clock()-start)
-      sample()
-    },fail)
+    table.launch=(scene,done,fail)=>{
+      const queued=clock()
+      pending++
+      return launch(scene,result=>{
+        done(result)
+        ready.push(clock()-(mode==='full'?queued:start))
+        pending--
+        sample()
+      },fail)
+    }
     return table
   }})
   const admission=clock()
   for(let i=0;i<count*humans;i++) {
-    const peer={send(raw){bytes+=Buffer.byteLength(raw);packets++},close(code){assert.equal(code,4003)}}
+    const peer={send(raw){bytes+=Buffer.byteLength(raw);packets++},close(code){assert.equal(code,mode==='full'?1000:4003)}}
     hall.receive(peer,{type:'join',owner:randomUUID(),guest:randomUUID(),name:'Seat'+i,role:'archer',delta:1,chatDelta:1},0)
   }
   const admissionMs=round(clock()-admission)
@@ -132,6 +138,40 @@ async function hallLoad() {
   assert.equal(tables.length,count)
   assert.ok(tables.every(t=>t.start===3000 && t.seats.length===8))
   const start=clock()
+  if(mode==='full') {
+    // Freeze virtual time during each batch of worker jobs. Measure queue + compute
+    // separately from the 10 Hz broadcast, including SQLite writes on transitions.
+    const throughput=[]
+    let now=3000,prior=bytes
+    for(;hall.rooms.size && now<1500000;now+=100) {
+      const before=clock()
+      hall.tick(now)
+      ticks.push(clock()-before)
+      while(pending) {
+        if(clock()-before>23000) throw Error('Worker batch exceeded 23 seconds')
+        await sleep(2)
+      }
+      for(const table of hall.rooms.values()) {
+        if(table.room.phase==='public' && table.seats[0].round!==table.room.view(0).round)
+          input(table,now)
+      }
+      if(now%1000===900) {
+        throughput.push((bytes-prior)*8/1e6)
+        prior=bytes
+        sample()
+      }
+    }
+    assert.equal(hall.rooms.size,0)
+    assert.equal(ready.length,8*count)
+    hall.tick(now+60000)
+    assert.equal(hall.history.size+hall.guests.size+hall.waiting,0)
+    for(const table of tables) {
+      assert.equal(table.clients.size,0)
+      check(table,8,'complete')
+    }
+    return {admissionMs,readyMs:stats(ready),batchMs:stats(ticks),over100ms:ticks.filter(v=>v>100).length,
+      outboundMbps:stats(throughput),meanMB:round(bytes/count/humans/1e6),lastEndSeconds:(now-3100)/1000}
+  }
   hall.tick(3000)
   for(const room of tables) {
     for(const p of room.seats) {
@@ -190,7 +230,7 @@ function matches() {
 try {
   ledger.start()
   const cpu=process.cpuUsage(),start=clock()
-  const data=mode==='match'?matches():mode==='hall'?await hallLoad():await startLoad()
+  const data=mode==='match'?matches():['hall','full'].includes(mode)?await hallLoad():await startLoad()
   const used=process.cpuUsage(cpu)
   ledger.db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   console.log(JSON.stringify({mode,count,humans,first,...data,packets,bytes,

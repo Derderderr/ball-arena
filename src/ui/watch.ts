@@ -1,4 +1,4 @@
-import { floating } from './floating.ts'
+import { floating, pageScale } from './floating.ts'
 import type { Role } from '../content/catalog.ts'
 import { config } from '../content/config.ts'
 import { describe } from '../content/describe.ts'
@@ -98,7 +98,7 @@ export function spectator(onInspect:()=>void) {
     if(other) {
       const dist=Math.hypot(p.x-other.x,p.y-other.y)
       scale=Math.max(1,Math.min(2.8,scale*Math.hypot(e.clientX-other.x,e.clientY-other.y)/Math.max(1,dist)))
-    } else { x+=dx;y+=dy }
+    } else { x+=dx/pageScale();y+=dy/pageScale() }
     p.x=e.clientX;p.y=e.clientY
     transform()
   }

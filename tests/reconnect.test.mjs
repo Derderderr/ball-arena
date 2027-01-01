@@ -258,7 +258,7 @@ test('N18–19 • retry exact scene once and ignore late data from failed worke
   }
 })
 
-async function browser(peer=false,matching=false,landscape=false) {
+async function browser(peer=false,matching=false,landscape=false,lan=false) {
   const {openSample}=await import('./packed.mjs')
   const data=new Map(),sockets=[]
   const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
@@ -272,11 +272,10 @@ async function browser(peer=false,matching=false,landscape=false) {
     deliver(obj){this.onmessage({data:JSON.stringify(obj)})}
     drop(code=1006){this.close();this.onclose({code})}
   }
-  const url=new URL('http://127.0.0.1:48113/')
-  const open=()=>openSample('dist/online.html',undefined,'online',undefined,storage,url,Socket,landscape)
+  const url=new URL(lan?'http://192.168.1.21:48113/':'http://127.0.0.1:48113/')
+  const open=()=>openSample('dist/online.html',undefined,'online',lan?7:undefined,storage,url,Socket,landscape)
   storage.setItem('ball-arena.local.v1',JSON.stringify({name:'Alias',role:'archer',introduced:true}))
   const page=await open()
-  page.get('createProfile').click()
   page.get('beginMatch').click()
   const ws=sockets[0]
   ws.onopen()
@@ -605,27 +604,48 @@ test('B2.2 • packed final chat, ready, cancel, transfer and fresh snapshot on 
   assert.equal(ws.out.at(-1).seq,1)
 })
 
-test('M09 • collapsed chat previews fresh peer lines only, snapshots clear the overlay',async()=>{
+test('M09 • landscape uses the desktop standings chat without floating messages',async()=>{
   const {page,ws,hall,c}=await browser(true,false,true)
   const {get}=page,game=hall.routes.get(c).id
-  const toast=get('chatToast'),chat=get('chat')
-  assert.equal(chat.open,false)
+  const chat=get('chat')
+  assert.equal(chat.open,true)
+  assert.ok(get('standings').children.includes(chat))
+  assert.ok(!get('game').children.includes(chat))
   const line={id:1,text:'one'}
   ws.deliver({type:'chat',game,seq:1,muted:[],lines:[line]})
-  assert.equal(toast.children.length,0)
-  const delta=(seq,id,text)=>ws.deliver({type:'chatDelta',game,seq,line:{id,text}})
-  delta(2,0,'mine')
-  assert.equal(toast.children.length,0)
-  delta(3,1,'fresh')
-  assert.match(toast.children[0].textContent,/fresh$/)
-  delta(3,1,'duplicate')
-  assert.match(toast.children[0].textContent,/fresh$/)
-  ws.deliver({type:'chat',game,seq:4,muted:[1],lines:[]})
-  assert.equal(toast.children.length,0)
-  chat.open=true
-  chat.ontoggle()
-  ws.deliver({type:'chat',game,seq:5,muted:[],lines:[line]})
-  delta(6,1,'visible')
-  assert.equal(toast.children.length,0)
+  ws.deliver({type:'chatDelta',game,seq:2,line:{id:1,text:'fresh'}})
+  ws.deliver({type:'chatDelta',game,seq:2,line:{id:1,text:'duplicate'}})
   assert.equal(get('lines').children.length,2)
+  ws.deliver({type:'chat',game,seq:3,muted:[1],lines:[]})
+  assert.equal(get('lines').children.length,0)
+})
+
+test('B2.4 • LAN HTTP without randomUUID joins and preserves guest identity',async()=>{
+  const {page,open,ws,sockets,hall,c}=await browser(false,false,false,true)
+  assert.equal(page.get('startHelp').hidden,true)
+  const join=ws.out[0]
+  assert.match(join.guest,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.ok(hall.routes.get(c).room)
+  await open()
+  sockets[1].onopen()
+  assert.equal(sockets[1].out[0].type,'resume')
+  assert.equal(sockets[1].out[0].guest,join.guest)
+})
+
+test('B2.4 • bind one private interface and require exact WebSocket authority and origin',async()=>{
+  const {lanAddress,acceptsPlay}=await import('../server/lan.mjs')
+  const address='192.168.1.21',port=48113
+  const adapters={en0:[{address},{address:'fe80::1'}],bridge100:[{address:'10.1.1.2'}]}
+  assert.equal(lanAddress(undefined,adapters),address)
+  adapters.en1=[{address:'172.31.2.1'},{address:'172.32.0.1'}]
+  assert.throws(()=>lanAddress(undefined,adapters))
+  assert.equal(lanAddress(address,adapters),address)
+  for(const invalid of ['0.0.0.0','172.32.0.1','192.168.1.22','127.0.0.1'])
+    assert.throws(()=>lanAddress(invalid,adapters))
+  const host=address+':'+port,origin='http://'+host
+  const accepts=(headers,url='/play')=>acceptsPlay({headers,url},{address,port})
+  assert.ok(accepts({host,origin}))
+  assert.ok(!accepts({host,origin},'/'))
+  assert.ok(!accepts({host,origin:'http://127.0.0.1:48113'}))
+  assert.ok(!accepts({host:'example.org',origin:'http://example.org'}))
 })

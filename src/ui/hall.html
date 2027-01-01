@@ -1,14 +1,14 @@
 <div id="hall" hidden>
-  <div class="field" aria-hidden="true"><canvas id="exhibition" width="1536" height="696"></canvas></div>
+  <button id="expandHall" hidden aria-label="{{enterFullscreen}}" title="{{enterFullscreen}}">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>
+    </svg>
+  </button>
+  <div id="hallField" class="field" aria-hidden="true"><canvas id="exhibition" width="1536" height="696"></canvas></div>
   <div id="identity"><!-- profile --></div>
   <div id="menu">
     <div class="ornament" aria-hidden="true"><i></i></div>
     <h2 id="modeTitle">{{betting}}</h2>
-    <div id="access" hidden>
-      <p>{{testIdentity}}</p>
-      <button id="createProfile" class="primary">{{createProfile}}</button>
-      <button id="chooseOffline">{{playOffline}}</button>
-    </div>
     <div id="bettingActions">
       <button class="primary" id="beginMatch"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3v18l15-9z"/></svg><span id="playLabel">{{playOnline}}</span></button>
       <button id="practice">{{practice}}</button>

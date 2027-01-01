@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="dark">
 <title>{{title}} · {{localMatch}}</title>
 <style>/*STYLE*/</style>
@@ -155,6 +157,13 @@
         </svg>
       </summary>
       <div id="settingsPanel">
+        <button id="fullscreen" hidden>{{enterFullscreen}}</button>
+        <span id="fullscreenHint" role="status" hidden>{{fullscreenHelp}}</span>
+        <div id="hallOptions" hidden>
+          <label><input type="checkbox" id="whiteHall">{{whiteHall}}</label>
+          <label for="hallLight">{{hallLight}} <span id="lightValue"></span></label>
+          <input id="hallLight" type="range" min="0" max="100" step="1" value="35">
+        </div>
         <div id="gameSound"></div>
         <details class="sound"><summary>{{displayMenu}}</summary><div>
           <label><input id="showBars" type="checkbox" checked>{{bars}}</label>

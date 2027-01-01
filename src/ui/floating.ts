@@ -1,13 +1,17 @@
+// Pointer coordinates and bounding rectangles are in unzoomed viewport pixels.
+export const pageScale=()=>Number(document.body?.style.zoom)||1
+
 // Non-modal: dragging and resizing only capture the pointer on the handles.
 export function floating(panel:HTMLElement,move:HTMLElement,resize:HTMLElement,minHeight=116) {
   const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
   function place(rect:DOMRect,dx=0,dy=0,sizing=false) {
     const w=window.innerWidth,h=window.innerHeight
-    const width=clamp(rect.width+(sizing?dx:0),240,w-(sizing?rect.left:0))
-    const height=clamp(rect.height+(sizing?dy:0),minHeight,h-(sizing?rect.top:0))
+    const scale=pageScale()
+    const width=clamp(rect.width+(sizing?dx:0),240*scale,w-(sizing?rect.left:0))
+    const height=clamp(rect.height+(sizing?dy:0),minHeight*scale,h-(sizing?rect.top:0))
     const left=clamp(rect.left+(sizing?0:dx),0,w-width)
     const top=clamp(rect.top+(sizing?0:dy),0,h-height)
-    Object.assign(panel.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'})
+    Object.assign(panel.style,{left:left/scale+'px',top:top/scale+'px',width:width/scale+'px',height:height/scale+'px'})
   }
   for(const handle of [move,resize]) {
     handle.onpointerdown=e=>{

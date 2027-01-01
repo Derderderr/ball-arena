@@ -1,3 +1,4 @@
+import { frameMeter } from './timing.ts'
 import { matchWidth, resize } from '../simulation/hex.ts'
 import { chatControls,distinguish,type ChatPacket } from './chat.ts'
 import { connection } from './connection.ts'
@@ -6,7 +7,7 @@ import { edit, lock, payout, type Edit } from '../match/prediction.ts'
 import type { Battle } from '../simulation/model.ts'
 import { el, icon, input, node, spectator } from '../ui/watch.ts'
 import { hall } from '../ui/hall.ts'
-import { player, profileEditor, savePlayer } from '../ui/profile.ts'
+import { player, profileEditor } from '../ui/profile.ts'
 import { hear, playSound, unlock } from '../ui/sound.ts'
 import { avatar, playerName, finalBoard, scoreboard, setSeats, self, type Presence, type Snapshot } from '../ui/score.ts'
 import { predictions } from '../ui/predictions.ts'
@@ -33,7 +34,13 @@ let prepared=false,offlineRequested=false
 const sync=node('span')
 sync.id='sync'
 el('phase').after(sync)
-const served=location.protocol==='http:' && location.hostname==='127.0.0.1'
+function monitor() {
+  const label=node('span','','frameSample')
+  game.append(label)
+  return frameMeter(label)
+}
+const measure=location.hash==='#perf'?monitor():undefined
+const served=location.protocol==='http:' && /^(127\.0\.0\.1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname) && /^[0-9.]+$/.test(location.hostname)
 resize(matchWidth)
 const menu=hall(true)
 profileEditor(()=>{})
@@ -83,6 +90,7 @@ function draw(b:Battle,restored=false) {
 }
 
 function render(now:number) {
+  measure?.(now,!stale && current?.phase==='battle')
   if(!current || current.phase==='final' || current.phase==='failed') return
   if(stale) {
     requestAnimationFrame(render)
@@ -300,10 +308,10 @@ function home() {
   link.stop()
   resetMatch()
   lobby.hidden=true
-  menu.show(!player.online)
+  menu.show()
 }
 function showQueue() {
-  menu.show(false,true)
+  menu.show(true)
   lobby.hidden=false
   title.textContent=t('roomTitle')
   hint.textContent=t('roomTip')
@@ -319,7 +327,7 @@ function leave() {
 }
 
 el('beginMatch').onclick=()=>{
-  if(!served || !player.online || el('hall').hidden) return
+  if(!served || el('hall').hidden) return
   unlock()
   showQueue()
   link.begin({name:player.name,role:player.role})
@@ -352,14 +360,6 @@ el('tryNow').onclick=link.open
 el('goHome').onclick=el('retry').onclick=home
 el('backHome').onclick=()=>{send({type:'leave'});link.forget();home()}
 if(served && !link.begin()) {
-  if(!player.introduced && location.hash!=='#profile') location.replace('/local#intro')
-  else {
-    if(location.hash==='#profile') {
-      player.introduced=true
-      savePlayer()
-      history.replaceState(null,'','/')
-    }
-    lobby.hidden=true
-    menu.show(!player.online)
-  }
+  lobby.hidden=true
+  menu.show()
 }

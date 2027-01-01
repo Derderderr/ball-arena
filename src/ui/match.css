@@ -1,5 +1,6 @@
 [hidden] {display:none!important}
-body:has(#game:not([hidden])) {min-height:100dvh}
+/* Query the available layout size, including the scaled player on small screens. */
+body:has(#game:not([hidden])) {container:page / size;height:var(--page-height,100dvh);min-height:0}
 #game {
   --paper:#f5f1e7; --dim:#9fadc4; --rim:#35435b; --deep:#101722; --accent:#ffd282;
   --gap:clamp(7px,.7vw,13px); --leftRail:clamp(178px,13.4vw,240px); --rightRail:clamp(184px,13vw,230px);
@@ -29,7 +30,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #gameSettings[open]>summary,#gameSettings>summary:hover {background:#263348;color:var(--accent)}
 #settingsPanel {
   position:absolute;top:100%;right:0;display:grid;gap:12px;padding:14px;
-  width:min(266px,94vw);max-height:calc(100dvh - 70px);overflow:auto;
+  width:min(266px,94vw);max-height:calc(100cqh - 70px);overflow:auto;
   background:#161f2e;border:1px solid #46566f;border-radius:10px;box-shadow:0 12px 36px #03071199
 }
 #settingsPanel .audioControls {display:grid;gap:12px}
@@ -94,8 +95,8 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 }
 .abilityBox:is(:hover,:focus-within) #abilityText {display:block}
 #damageWindow {
-  --entry:28px;position:fixed;z-index:7;top:12dvh;left:max(0px,calc(100vw - 340px));
-  width:min(324px,100vw);height:min(340px,74dvh);max-width:100vw;max-height:100dvh;
+  --entry:28px;position:fixed;z-index:7;top:12cqh;left:max(0px,calc(100cqw - 340px));
+  width:min(324px,100cqw);height:min(340px,74cqh);max-width:100cqw;max-height:100cqh;
   display:grid;grid-template-rows:36px 32px minmax(0,1fr) 16px;background:#151e2cf7;
   border:1px solid #53647d;border-radius:10px;box-shadow:0 12px 32px #04091288
 }
@@ -156,7 +157,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #ring {position:relative;aspect-ratio:1774 / 926.4877;overflow:hidden;border-radius:10px;outline:1px solid #cbbb944a}
 .cameraCrop {position:absolute;inset:0;overflow:hidden;border-radius:inherit}
 #world {position:absolute;inset:0;width:100%;height:100%;touch-action:none;border-radius:0}
-@media(min-width:1101px) and (min-height:681px) {
+@container page (min-width:1101px) and (min-height:681px) {
   .gamebar {min-height:48px}
   .matchHead {height:42px}
 }
@@ -234,7 +235,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #leavePrompt {padding:24px;color:var(--ink)}
 #leavePrompt::backdrop {background:#080e1cd9}
 .rails {display:none}
-@media(max-width:1100px),(max-height:590px) {
+@container page (max-width:1100px) or (max-height:590px) {
   #game {--pageWidth:calc(100% - 16px)}
   #game .layout {grid-template-columns:minmax(0,1fr) 184px}
   #game .gamebar {min-height:45px;gap:10px}
@@ -248,7 +249,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   .types {gap:2px}
   .desktop {display:none}
 }
-@media(max-width:810px),(max-height:590px) {
+@container page (max-width:810px) or (max-height:590px) {
   #game {width:calc(100% - 12px);max-width:none}
   #game .layout {grid-template-columns:minmax(0,1fr)}
   #game #standings {display:none}
@@ -270,7 +271,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   #game .teamText {font-size:10px}
   #game .picks button {min-height:34px}
 }
-@media(max-height:590px) and (orientation:landscape) {
+@container page (max-height:590px) and (orientation:landscape) {
   #game .gamebar {min-height:34px}
   #game .matchHead {margin-bottom:4px}
   #game .rails {position:absolute;top:38px;right:23%;margin:0;gap:4px}
@@ -295,14 +296,14 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 .largeCash canvas {display:none}
 .largeCash .pickInfo {grid-column:2/4}
 .largeCash .cash {overflow-wrap:anywhere;max-width:9em}
-@media(max-width:980px) {
+@container page (max-width:980px) {
   #incomeNotice {display:none}
 }
 @media(max-height:550px) and (orientation:landscape) {
   #lab header {display:flex;min-height:30px}
   #lab header button {font-size:12px;padding:4px 8px}
 }
-@media(max-width:620px) {
+@container page (max-width:620px) {
   #game .gamebar {flex-wrap:wrap;gap:5px;padding:6px 0}
   .brand svg,.brand h1 {display:none}
   #game .gamebar .grow {display:none}
@@ -364,7 +365,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #lesson {display:flex;align-items:center;gap:10px;color:var(--accent)}
 #game #lessonNext {padding:5px 10px;font-size:1em}
 #game.learning .desktop {display:none}
-@media(max-width:850px) {
+@container page (max-width:850px) {
   #game.home .layout {grid-template-columns:260px minmax(0,1fr);gap:10px;padding:4px}
   #game.home #welcome {gap:8px;padding:16px}
   #game.home .types {flex-wrap:nowrap;overflow-x:auto}
@@ -372,7 +373,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   #game.home #welcome h2 {font-size:27px}
   #game.home #welcome p {font-size:1em}
 }
-@media(max-height:590px) and (orientation:landscape) {
+@container page (max-height:590px) and (orientation:landscape) {
   #game.home .layout {min-height:calc(100dvh - 38px);padding:0 2px;grid-template-columns:30% minmax(0,1fr)}
   #game.home #welcome {gap:5px;padding:10px}
   #game.home #welcome h2 {font-size:clamp(20px,3vw,26px)}
@@ -382,15 +383,15 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   #myAvatar canvas {width:26px}
   #game #lessonNext {padding:4px 8px}
 }
-@media(max-width:660px) and (orientation:portrait) {
+@container page (max-width:660px) and (orientation:portrait) {
   #game.home .layout {display:flex;flex-direction:column;justify-content:center}
   #game.home #welcome,#game.home .stage {width:100%}
   #game.home .stage {order:-1}
 }
 
 /* Reserve the actual HUD and controls first. Only the court scales to fit. */
-@media(min-width:661px), (orientation:landscape) {
-  #game {height:100dvh;display:flex;flex-direction:column;padding-bottom:6px}
+@container page (min-width:661px) or (orientation:landscape) {
+  #game {height:100cqh;display:flex;flex-direction:column;padding-bottom:6px}
   #game .gamebar,#game .matchHead,#game .rails {flex-shrink:0}
   #game .layout,#game.home .layout {flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
   #game .stage,#game.home .stage {
@@ -404,7 +405,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   .types button {flex:none}
   #game.home #welcome {max-height:100%;overflow:auto;justify-content:safe center}
 }
-@media(min-height:591px) and (max-height:800px) {
+@container page (min-height:591px) and (max-height:800px) {
   #game .gamebar {min-height:40px;gap:9px}
   #game .matchHead {height:35px;margin-bottom:5px}
   .types {margin-top:3px;min-height:25px}
@@ -414,20 +415,20 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   #game .picks button {min-height:39px;padding:3px}
   #game.home #welcome {gap:9px;padding:18px}
 }
-@media(max-width:1100px),(max-height:590px) {
+@container page (max-width:1100px) or (max-height:590px) {
   .choices {gap:clamp(14px,3vw,32px)}
   #stakeEditor {gap:6px;width:47%}
   #quickAmounts {width:56%;gap:2px}
   #game #quickAmounts button {font-size:10px}
   #game #skipBet {padding:0 5px}
 }
-@media(max-width:720px) {
+@container page (max-width:720px) {
   #game #showDamage span {display:none}
   #game:not(.home) .types {width:calc(100% - 16px)}
   #game #showDamage {padding:0 5px}
   #game #quickAmounts button {font-size:9px;padding:0}
 }
-@media(max-width:520px) and (orientation:portrait) {
+@container page (max-width:520px) and (orientation:portrait) {
   #game #controls {height:120px}
   #stakeEditor {height:35px;width:100%}
   .choices {height:84px;flex-direction:column;gap:5px}
@@ -469,7 +470,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #replaySummary canvas {width:34px}
 #replayActions {margin-top:24px}
 #game #history button {padding:3px 6px;font-size:11px}
-#game.reviewing {width:100%;height:100dvh;padding:0;max-width:none;background:#0d131e;display:flex;flex-direction:column}
+#game.reviewing {width:100%;height:100cqh;padding:0;max-width:none;background:#0d131e;display:flex;flex-direction:column}
 #game.reviewing :is(.gamebar,.matchHead,#welcome,#standings,.teamsHud,#controls,.rails,#demoTag,#verdict) {display:none!important}
 #game.reviewing .layout,#game.reviewing .stage {
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
@@ -496,7 +497,7 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #replayFloatBody {padding:9px;overflow:auto;max-height:calc(100dvh - 162px)}
 #game #replayFloatBody button {display:block;width:100%;margin-bottom:3px;text-align:left;white-space:normal;font-size:12px}
 #game.reviewing.cleanReplay :is(#replayFloat,#observatory,#damageWindow,#replayBar,#fitView) {display:none!important}
-@media(max-height:590px),(max-width:940px) {
+@container page (max-height:590px) or (max-width:940px) {
   #library {padding:5px;font-size:12px}
   .libraryHead,.libraryFoot {padding:6px 10px;gap:6px}
   #replayBar {padding:0 5px 4px;font-size:11px}
@@ -504,14 +505,14 @@ body:has(#game:not([hidden])) {min-height:100dvh}
   .playRow {gap:3px}
   #replaySeek {height:19px}
 }
-@media(max-width:600px) {
+@container page (max-width:600px) {
   .libraryShell {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
   #replayActions {margin-top:10px}
 }
 #replayPreview {display:flex;flex-direction:column;justify-content:safe center;overflow:hidden}
 #replaySummary {min-height:0;overflow:auto;scrollbar-width:thin}
 #replayActions {flex:none}
-@media(max-height:590px) {
+@container page (max-height:590px) {
   #replayPreview {padding:8px 12px}
   #replaySummary h2 {font-size:16px;margin:3px 0 6px}
   #replaySummary .replayTeams>div {padding:5px;margin-bottom:4px;gap:4px}
@@ -523,108 +524,3 @@ body:has(#game:not([hidden])) {min-height:100dvh}
 #game:has(#library:not([hidden])) :is(.gamebar,.layout,.matchHead,.rails) {visibility:hidden}
 
 #prevFighter,#nextFighter {display:none}
-@keyframes pullRanks {from {transform:translateY(-18px);opacity:0}}
-@media (orientation:landscape) and (max-height:590px) {
-  #game:not(.home):not(.inHall):not(.reviewing) {
-    --dock:68px;--edge:max(5px,env(safe-area-inset-left),env(safe-area-inset-right));
-    position:relative;width:calc(100% - 2 * var(--edge));margin:env(safe-area-inset-top) auto 0;
-    height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:0;font-size:12px;
-    --head:40px;--center:clamp(190px,29vw,300px)
-  }
-  #game.learning {--lesson:34px}
-  #game:not(.home,.inHall,.reviewing) .gamebar {
-    position:absolute;inset:0 0 auto;height:var(--head);z-index:7;pointer-events:none
-  }
-  #game:not(.home,.inHall) .gamebar :is(.grow,.brand) {display:none}
-  #game:not(.home,.inHall) #gameSettings {order:-1;pointer-events:auto;margin:0}
-  #game:not(.home,.inHall) #gameSettings>summary {width:40px;height:40px;background:#192333eb}
-  #game:not(.home,.inHall) #settingsPanel {left:0;right:auto}
-  #game #lesson,#game #leaveLesson {
-    position:absolute;top:40px;height:32px;pointer-events:auto;z-index:1
-  }
-  #game #lesson {
-    left:50%;transform:translateX(-50%);white-space:nowrap;
-    background:#0d182af5;padding:0 3px 0 12px;border-radius:0 0 6px 6px
-  }
-  #game #leaveLesson {right:0}
-  #game .matchHead {
-    position:absolute;top:0;left:calc(50% - 18.5px);transform:translateX(-50%);width:var(--center);height:var(--head);
-    gap:5px;z-index:3;justify-content:center;border:0;background:#0a1221;border-radius:0
-  }
-  .matchHead .grow,#game #openInfo {display:none}
-  #game #roundLabel,#game #phase,#game #deadline {font-size:clamp(10px,1.3vw,12px);letter-spacing:0;white-space:nowrap}
-  #game #sync:not(:empty) {position:absolute;inset:0;display:grid;place-items:center;background:var(--deep)}
-  #game .rails {top:0;right:0;z-index:6}
-  #game .rails #openRanks {height:40px;min-width:64px;font-size:11px;color:var(--accent);border-radius:0 0 6px 6px}
-  #openRanks:after {content:" ▾"}
-  #openRanks[aria-expanded=true]:after {content:" ▴"}
-  #game:not(.home,.reviewing) .stage {grid-template-rows:minmax(0,1fr) var(--dock);padding-top:var(--lesson,0px)}
-  #game:not(.home,.reviewing) .teamsHud {
-    position:absolute;inset:0 82px auto 45px;height:var(--head);z-index:2;
-    gap:var(--center);margin:0;padding:6px 0;background:#101827df
-  }
-  #game:not(.home) .teamsHud>div {display:block;padding-inline:8px}
-  #game .teamText {font-size:11px;gap:4px}
-  #game .teamText span {font-size:10px;line-height:12px}
-  #game .teamText:has(span:not(:empty)) strong {display:none}
-  #game .east .teamText span {text-align:right}
-  #game:not(.home) .track {height:5px;margin-top:3px}
-  #game:not(.home) .types {
-    position:absolute;top:calc(42px + var(--lesson,0px));width:46px;max-height:calc(100dvh - 160px - var(--lesson,0px) - env(safe-area-inset-bottom));
-    flex-direction:column;gap:3px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain
-  }
-  #game:not(.home) .west .types {left:-45px}
-  #game:not(.home) .east .types {right:-82px}
-  #game:not(.home) .types button {width:44px;height:34px;justify-content:center;background:#141e2ded;font-size:11px}
-  #game:not(.home) .types canvas {width:23px}
-  #game #showDamage {left:-25px;bottom:auto;top:calc(100dvh - var(--dock) - 42px - env(safe-area-inset-bottom) - env(safe-area-inset-top));height:40px;width:40px;justify-content:center}
-  #game #showDamage span {display:none}
-  #game:not(.home,.reviewing) .courtSlot {margin-top:16px}
-  #game #verdict {top:14%}
-  #game.infoOpen.ranksOpen #verdict {max-width:24vw;font-size:11px;padding:5px}
-  #game:not(.home,.reviewing) #ring {overflow:visible}
-  #game:not(.home,.reviewing) #fitView {left:calc(50% - 50cqw + 2px);bottom:46px;right:auto}
-  #game:has(#fitView:not([hidden])) .west .types {max-height:calc(100dvh - 200px - var(--lesson,0px) - env(safe-area-inset-bottom))}
-  #game:not(.reviewing) #damageWindow {top:var(--head);height:min(340px,100dvh - 112px - env(safe-area-inset-bottom))}
-  #game #ring {border-radius:2px;outline:none}
-  #game #fitView {height:38px;width:38px}
-  #game #controls {
-    height:var(--dock);padding:3px 6px 5px;margin:0;border:0;border-radius:0;
-    background:linear-gradient(90deg,#0f1926,#192638 50%,#101824);box-shadow:0 -2px 12px #02071455
-  }
-  #game .choices {height:42px;gap:2vw}
-  #game .picks button,#game #quickAmounts button {font-size:12px;border-radius:4px;min-width:40px}
-  #game #stakeEditor {width:49%;gap:10px}
-  #game #quickAmounts {width:49%;gap:4px;grid-template-columns:1fr 1fr 1.24fr}
-  #fraction {height:24px;touch-action:none}
-  #stakeValue {font-size:12px;position:relative;cursor:pointer;line-height:18px}
-  #stakeValue[title]:not([title=""]):focus:before {
-    content:attr(title);position:absolute;bottom:calc(100% + 28px);left:50%;transform:translateX(-50%);
-    background:#101825f5;color:var(--accent);padding:7px 10px;border-radius:5px;pointer-events:none
-  }
-  #game.infoOpen:not(.home,.reviewing) #observatory,#game.ranksOpen #standings {
-    top:calc(var(--head) + var(--lesson,0px));bottom:var(--dock);width:min(265px,37vw);
-    background:#101b2bf7;box-shadow:0 4px 24px #0007;border-radius:3px;overscroll-behavior:contain
-  }
-  #game.ranksOpen:not(.noMotion) #standings {animation:pullRanks .16s ease-out}
-  #game .panelTitle {height:38px;padding:0 7px;gap:4px}
-  #game .panelTitle button {display:block;width:38px;height:36px;font-size:21px;padding:0}
-  #game #readTitle {flex:1}
-  #game #rankRows {min-height:320px}
-  #game .seat {grid-template-columns:18px 30px minmax(0,1fr) auto;row-gap:0}
-  #game .seat canvas {width:30px}
-  #game #inspection {padding:6px}
-  #game #fighterIcon {width:36px;height:36px}
-  #fighterCard {font-size:12px}
-  #game #abilityText {position:static;display:block}
-  #game #abilityIcon {display:none}
-  #game #profileDialog {padding:10px 16px}
-  #profileDialog h2 {margin:0 0 6px}
-  #game #profileName {font-size:16px}
-  #profileChoices {margin-top:6px;gap:4px}
-  #profileChoices canvas {max-width:36px}
-  #game #finalScreen {padding:4px max(8px,env(safe-area-inset-right)) env(safe-area-inset-bottom)}
-  #game .resultsPanel {padding:8px 12px}
-  #game #finalRanks>div {padding:2px 6px}
-  #game #finalRanks canvas {width:23px}
-}

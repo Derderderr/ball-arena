@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
 import { servePage } from './page.mjs'
+import { acceptsPlay } from './lan.mjs'
 import { Hall } from './hall.mjs'
 export { Hall }
 
@@ -18,8 +19,7 @@ export function service(html,clock=()=>performance.now(),ledger,local) {
   const server=createServer(servePage(html,local))
   const sockets=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false})
   server.on('upgrade',(req,socket,head)=>{
-    const host='127.0.0.1:'+server.address().port
-    if(closing || req.url!=='/play' || req.headers.host!==host || req.headers.origin!=='http://'+host)
+    if(closing || !acceptsPlay(req,server.address()))
       return socket.destroy()
     sockets.handleUpgrade(req,socket,head,ws=>sockets.emit('connection',ws))
   })

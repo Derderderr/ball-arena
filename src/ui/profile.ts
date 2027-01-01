@@ -3,16 +3,15 @@ import { t } from '../i18n/text.ts'
 import { el, icon, input, node } from './watch.ts'
 
 const key='ball-arena.local.v1'
-type Profile={name:string,role:Starter,learned:boolean,introduced:boolean,online:boolean}
+type Profile={name:string,role:Starter,learned:boolean}
 function load():Profile {
   try {
     const data=JSON.parse(localStorage.getItem(key)??'null')
     if(typeof data?.name==='string' && data.name.trim() && data.name.length<=16 && starters.includes(data.role))
-      return {name:data.name.trim(),role:data.role,learned:data.learned===true,
-        introduced:data.introduced===true || data.learned===true,online:data.online===true}
+      return {name:data.name.trim(),role:data.role,learned:data.learned===true}
   } catch { /* Storage can be unavailable in local files. */ }
   return {name:t('guestName',{n:1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000}),
-    role:starters[0],learned:false,introduced:false,online:false}
+    role:starters[0],learned:false}
 }
 export const player=load()
 

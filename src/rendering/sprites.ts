@@ -159,23 +159,29 @@ export function pixels(role:Role,side:Side,mood:Mood,assist=false):Pixel[] {
 // Rasterize at whole-pixel coordinates once. Fractional rectangles drawn
 // directly at the final scale would reveal seams between neighboring runs.
 const sheets=new Map<Pixel[],OffscreenCanvas>()
-export function body(g:CanvasRenderingContext2D,role:Role,side:Side,mood:Mood,assist:boolean) {
+export function prepareBody(role:Role,side:Side,mood:Mood,assist:boolean) {
   const rows=pixels(role,side,mood,assist)
-  if(typeof OffscreenCanvas!=='undefined') {
-    let sheet=sheets.get(rows)
-    if(!sheet) {
-      sheet=new OffscreenCanvas(42,42)
-      const ctx=sheet.getContext('2d')!
-      for(const [x,y,n,color] of rows) {
-        ctx.fillStyle=color
-        ctx.fillRect(x+21,y+25,n,1)
-      }
-      sheets.set(rows,sheet)
+  if(typeof OffscreenCanvas==='undefined') return
+  let sheet=sheets.get(rows)
+  if(!sheet) {
+    sheet=new OffscreenCanvas(42,42)
+    const ctx=sheet.getContext('2d')!
+    for(const [x,y,n,color] of rows) {
+      ctx.fillStyle=color
+      ctx.fillRect(x+21,y+25,n,1)
     }
+    sheets.set(rows,sheet)
+  }
+  return sheet
+}
+
+export function body(g:CanvasRenderingContext2D,role:Role,side:Side,mood:Mood,assist:boolean) {
+  const sheet=prepareBody(role,side,mood,assist)
+  if(sheet) {
     g.imageSmoothingEnabled=false
     g.drawImage(sheet,-21,-25)
   } else {
-    for(const [x,y,n,color] of rows) {
+    for(const [x,y,n,color] of pixels(role,side,mood,assist)) {
       g.fillStyle=color
       g.fillRect(x,y,n,1)
     }

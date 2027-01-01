@@ -9,6 +9,15 @@ type Hooks<T>={
   stop:(reason:Key)=>void
 }
 
+// Plain HTTP on a private LAN may only expose getRandomValues.
+function pageId() {
+  if(crypto.randomUUID) return crypto.randomUUID()
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('')
+}
+
 function saved():Seat|undefined {
   const s=JSON.parse(localStorage.getItem(key)??'null')
   if(typeof s?.game==='string' && typeof s.token==='string') return s
@@ -117,9 +126,9 @@ export function connection<T>(hooks:Hooks<T>) {
     try {
       seat=saved()
       if(!seat && !profile) return
-      guest=localStorage.getItem(identity) || crypto.randomUUID()
+      guest=localStorage.getItem(identity) || pageId()
       localStorage.setItem(identity,guest)
-      owner=crypto.randomUUID()
+      owner=pageId()
     } catch {
       if(profile) hooks.stop('roomStorage')
       return
